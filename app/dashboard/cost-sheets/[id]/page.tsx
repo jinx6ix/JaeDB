@@ -148,6 +148,9 @@ export default function CostSheetDetailPage() {
   const [creatingInvoice, setCreatingInvoice] = useState(false);
   const [clientName, setClientName] = useState('');
   const [agentName, setAgentName] = useState('');
+  const [itineraries, setItineraries] = useState<{ id: string; title: string; days: number }[]>([]);
+  const [selectedItineraryId, setSelectedItineraryId] = useState('');
+  const [importing, setImporting] = useState(false);
   const [destinations, setDestinations] = useState<Destination[]>([]);
   const [hotels, setHotels] = useState<Hotel[]>([]);
   const [agents, setAgents] = useState<{ id: string; name: string; company?: string | null }[]>([]);
@@ -216,6 +219,15 @@ export default function CostSheetDetailPage() {
 
   useEffect(() => { fetchSheet(); }, [id]);
 
+  useEffect(() => {
+    fetch('/api/itineraries')
+      .then((r) => r.json())
+      .then((data: any) => {
+        setItineraries(Array.isArray(data) ? data : []);
+      })
+      .catch(() => setItineraries([]));
+  }, []);
+
   const updateDayRow = (idx: number, field: keyof DayRow, value: unknown) => {
     setEditable(prev => {
       const newRows = [...prev.dayRows];
@@ -250,9 +262,31 @@ export default function CostSheetDetailPage() {
         alert(`Failed to create invoice: ${err.error}`);
       }
     } catch (err: any) {
-      alert(`Error: ${err.message}`);
+      alert(`Failed to create invoice: ${err.message}`);
     } finally {
       setCreatingInvoice(false);
+    }
+  };
+
+  const handleImport = async () => {
+    if (!selectedItineraryId) return;
+    setImporting(true);
+    try {
+      const res = await fetch(`/api/cost-sheets/from-itinerary/${selectedItineraryId}`, {
+        method: 'POST',
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        alert(err.error || 'Import failed');
+        setImporting(false);
+        return;
+      }
+      const sheet = await res.json();
+      router.push(`/dashboard/cost-sheets/${sheet.id}`);
+      router.refresh();
+    } catch (err: any) {
+      alert(err.message || 'Import failed');
+      setImporting(false);
     }
   };
 
@@ -502,6 +536,22 @@ export default function CostSheetDetailPage() {
                 </button>
                 <button onClick={() => window.open(`/api/cost-sheets/${id}/pdf`, '_blank')} className="btn-secondary text-sm">⬇ PDF</button>
                 <a href={`/api/cost-sheets/${id}/csv`} target="_blank" className="btn-secondary text-sm">⬇ Download CSV</a>
+                <select
+                  value={selectedItineraryId}
+                  onChange={(e) => setSelectedItineraryId(e.target.value)}
+                  disabled={importing}
+                  className="input text-xs border"
+                >
+                  <option value="">Import from itinerary…</option>
+                  {itineraries.map((it) => (
+                    <option key={it.id} value={it.id}>
+                      {it.title} ({it.days} day{it.days !== 1 ? 's' : ''})
+                    </option>
+                  ))}
+                </select>
+                <button onClick={handleImport} disabled={importing || !selectedItineraryId} className="btn-secondary text-xs">
+                  {importing ? 'Importing…' : 'Import'}
+                </button>
               </>
             ) : (
               <>
