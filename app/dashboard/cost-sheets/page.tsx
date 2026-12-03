@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import CopyToCostingSheetButton from '@/components/CopyToCostingSheetButton';
 import { useRouter } from 'next/navigation';
 
 interface DayRowRaw {
@@ -285,9 +286,10 @@ export default function CostSheetsPage() {
                 <td className="px-4 py-3 text-xs text-gray-500">{s.markupPercent}%</td>
                 <td className="px-4 py-3 text-xs text-gray-400">{new Date(s.createdAt).toLocaleDateString('en-KE')}</td>
                 <td className="px-4 py-3">
-                  <div className="flex gap-2">
+                  <div className="flex flex-col gap-1 text-sm">
                     <Link href={`/dashboard/cost-sheets/${s.id}`} className="text-orange-500 hover:underline text-xs font-medium">View</Link>
-                    <button onClick={() => handleDelete(s.id, s.tourTitle)} disabled={deleting === s.id} className="text-red-400 hover:text-red-600 text-xs">
+                    <CopyToCostingSheetButton id={s.id} title={s.tourTitle} />
+                    <button onClick={() => handleDelete(s.id, s.tourTitle)} disabled={deleting === s.id} className="text-red-400 hover:text-red-600 text-xs py-0.5">
                       {deleting === s.id ? '…' : 'Delete'}
                     </button>
                   </div>
