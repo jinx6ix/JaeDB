@@ -4,7 +4,6 @@ import Link from 'next/link';
 import SearchInput from '@/components/SearchInput';
 import DeleteItineraryButton from '@/components/DeleteItineraryButton';
 import CopyItineraryButton from '@/components/CopyItineraryButton';
-import CopyToCostingSheetButton from '@/components/CopyToCostingSheetButton';
 import { Map, Globe, PlusCircle, Link2 } from 'lucide-react';
 
 interface ItineraryRow {
@@ -110,7 +109,6 @@ export default function ItinerariesClient({ itineraries }: { itineraries: Itiner
                   View
                 </Link>
                 <CopyItineraryButton id={it.id} title={it.title} />
-                <CopyToCostingSheetButton id={it.id} title={it.title} />
                 <DeleteItineraryButton id={it.id} title={it.title} />
               </div>
             </div>
