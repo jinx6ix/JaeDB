@@ -240,7 +240,7 @@ export default function CostSheetsPage() {
 
       <div className="card p-0">
         <div className="overflow-x-auto">
-        <table className="w-full text-sm min-w-[900px]">
+        <table className="w-full text-sm min-w-[1200px]">
           <thead className="bg-gray-50 border-b border-gray-200">
             <tr>
               {['Tour / Package', 'Client', 'Booking', 'Pax', 'Days', 'Board', 'Grand Total', 'Per Adult', 'Markup', 'Created', ''].map(h => (
