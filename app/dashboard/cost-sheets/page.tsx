@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 
 interface DayRowRaw {
   destinationId?: number | null;
@@ -80,6 +81,11 @@ export default function CostSheetsPage() {
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState('');
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [itineraries, setItineraries] = useState<{ id: string; title: string; days: number }[]>([]);
+  const [showImport, setShowImport] = useState(false);
+  const [selectedItineraryId, setSelectedItineraryId] = useState('');
+  const [importing, setImporting] = useState(false);
+  const router = useRouter();
 
   async function load() {
     setLoading(true);
@@ -90,6 +96,39 @@ export default function CostSheetsPage() {
   }
 
   useEffect(() => { load(); }, []);
+
+  useEffect(() => {
+    fetch('/api/itineraries')
+      .then((r) => r.json())
+      .then((data: any) => {
+        setItineraries(Array.isArray(data) ? data : []);
+      })
+      .catch(() => setItineraries([]));
+  }, []);
+
+  async function handleImport() {
+    if (!selectedItineraryId) return;
+    setImporting(true);
+    try {
+      const res = await fetch(`/api/cost-sheets/from-itinerary/${selectedItineraryId}`, {
+        method: 'POST',
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        alert(err.error || 'Import failed');
+        setImporting(false);
+        return;
+      }
+      const sheet = await res.json();
+      setShowImport(false);
+      setSelectedItineraryId('');
+      setSheets((prev) => [sheet, ...prev]);
+      router.push(`/dashboard/cost-sheets/${sheet.id}`);
+    } catch (err: any) {
+      alert(err.message || 'Import failed');
+      setImporting(false);
+    }
+  }
 
   async function handleDelete(id: string, title: string) {
     if (!confirm(`Delete costing sheet for "${title}"? This cannot be undone.`)) return;
@@ -165,11 +204,38 @@ export default function CostSheetsPage() {
           <p className="text-gray-500 text-sm mt-0.5">All saved cost calculations linked to clients & bookings</p>
         </div>
         <Link href="/dashboard/costing" className="btn-primary">+ New Costing Sheet</Link>
+        <button onClick={() => setShowImport(!showImport)} className="btn-secondary">
+          {showImport ? 'Hide Import' : '+ Import Itinerary'}
+        </button>
       </div>
 
       <div className="flex gap-3">
         <input value={q} onChange={e => setQ(e.target.value)} className="input max-w-xs" placeholder="Search by client, booking ref, tour…" />
       </div>
+
+      {showImport && (
+        <div className="card p-4 space-y-3 border border-orange-200 bg-orange-50">
+          <p className="text-sm font-medium text-gray-800">Import an itinerary into a new costing sheet</p>
+          <div className="flex gap-2 items-end">
+            <select
+              value={selectedItineraryId}
+              onChange={(e) => setSelectedItineraryId(e.target.value)}
+              className="input flex-1"
+            >
+              <option value="">— Select itinerary —</option>
+              {itineraries.map((it) => (
+                <option key={it.id} value={it.id}>
+                  {it.title} ({it.days} day{it.days !== 1 ? 's' : ''})
+                </option>
+              ))}
+            </select>
+            <button onClick={handleImport} disabled={importing || !selectedItineraryId} className="btn-primary text-sm">
+              {importing ? 'Importing…' : 'Create Cost Sheet'}
+            </button>
+          </div>
+          {itineraries.length === 0 && <p className="text-xs text-gray-500">No itineraries found. Create one first.</p>}
+        </div>
+      )}
 
       <div className="card p-0 overflow-hidden">
         <table className="w-full text-sm">
@@ -191,16 +257,16 @@ export default function CostSheetsPage() {
               const perAdult = c ? c.perAdult : 0;
               return (
               <tr key={s.id} className="hover:bg-gray-50">
-                <td className="px-4 py-3 font-medium text-gray-800 max-w-[180px] truncate text-xs">{s.tourTitle}</td>
+                <td className="px-4 py-3 font-medium text-gray-800 max-w-[180px] truncate text-xs" title={s.tourTitle}>{s.tourTitle}</td>
                 <td className="px-4 py-3 text-xs">
                   {s.client ? (
-                    <Link href={`/dashboard/clients/${s.client.id}`} className="text-orange-500 hover:underline">{s.client.name}</Link>
+                    <Link href={`/dashboard/clients/${s.client.id}`} className="text-orange-500 hover:underline" title={s.client.name}>{s.client.name}</Link>
                   ) : <span className="text-gray-400">—</span>}
                   {s.agent && <Link href={`/dashboard/agents/${s.agent.id}/edit`} className="text-orange-500 hover:underline text-xs">{s.agent.name}</Link>}
                 </td>
                 <td className="px-4 py-3 text-xs">
                   {s.booking ? (
-                    <Link href={`/dashboard/bookings/${s.booking.id}`} className="text-orange-500 hover:underline font-mono">{s.booking.bookingRef}</Link>
+                    <Link href={`/dashboard/bookings/${s.booking.id}`} className="text-orange-500 hover:underline font-mono" title={s.booking.bookingRef}>{s.booking.bookingRef}</Link>
                   ) : <span className="text-gray-400">—</span>}
                 </td>
                 <td className="px-4 py-3 text-xs text-gray-600">
