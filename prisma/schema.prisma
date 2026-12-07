@@ -581,6 +581,7 @@ model ParkFee {
   name        String   @map("name")
   fee         Float    @map("fee")
   currency    String   @default("USD") @map("currency")
+  childRate   Float?   @map("child_rate")
   seasonId    String?  @map("season_id")
   notes       String?  @map("notes")
   createdAt   DateTime @default(now()) @map("created_at")

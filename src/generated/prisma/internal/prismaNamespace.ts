@@ -3558,6 +3558,7 @@ export const ParkFeeScalarFieldEnum = {
   name: 'name',
   fee: 'fee',
   currency: 'currency',
+  childRate: 'childRate',
   seasonId: 'seasonId',
   notes: 'notes',
   createdAt: 'createdAt',
