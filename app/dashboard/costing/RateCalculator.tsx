@@ -516,7 +516,7 @@ export default function RateCalculator({
   }
 
   // ── Day editor modal handlers ──
-  function openDayEditor(i: number) {
+  async function openDayEditor(i: number) {
     const row = dayRows[i];
     setEditingDay(i);
     setModalDestId(row.destinationId);
@@ -544,6 +544,9 @@ export default function RateCalculator({
     setModalRoomTypes([]);
     setModalPrices([]);
     setModalDestId(row.destinationId ?? null);
+
+    const dateStr = startDate ? dayDate(i) : null;
+
     if (row.hotelId) {
       const hotel = localHotels.find((h) => String(h.id) === row.hotelId);
       if (!hotel) return;
@@ -551,6 +554,10 @@ export default function RateCalculator({
       setModalDestId(destId);
       setModalHotels(localHotels.filter((h) => h.county.id === destId));
       onModalHotelChange(row.hotelId, destId, i);
+    } else if (row.destinationId) {
+      // Destination set but no hotel yet — still load park fees for this destination.
+      setModalHotels(localHotels.filter((h) => h.county.id === row.destinationId));
+      await loadParkFeesForDestination(row.destinationId, dateStr ?? null, i);
     }
   }
 
@@ -581,7 +588,7 @@ export default function RateCalculator({
     setModalPrices([]);
   }
 
-  function onModalDestChange(destId: number | null) {
+  async function onModalDestChange(destId: number | null) {
     setModalDestId(destId);
     setModalHotelId('');
     setModalRoomTypeId('');
@@ -589,8 +596,15 @@ export default function RateCalculator({
     setModalPrices([]);
     if (destId) {
       setModalHotels(localHotels.filter((h) => h.county.id === destId));
+      const dayIdx = editingDay ?? undefined;
+      const dateStr = startDate && dayIdx != null ? dayDate(dayIdx) : null;
+      await loadParkFeesForDestination(destId, dateStr ?? null, dayIdx);
     } else {
       setModalHotels([]);
+      setRawModalParkFees([]);
+      setModalParkFees([]);
+      setSelectedAdultFeeIds([]);
+      setSelectedChildFeeIds([]);
     }
   }
 
@@ -643,31 +657,10 @@ export default function RateCalculator({
       }
       setModalPrices(prices);
 
-      // Pre-load park fees for the hotel's county, filtered to this day's date
-      // so only fees whose season covers the date (or year-round fees) are offered.
+      // Pre-load park fees for the hotel's county, filtered to this day's date.
       const dayIdx = dayIndex ?? editingDay;
       const dateStr = startDate && dayIdx != null ? dayDate(dayIdx) : null;
-      try {
-        const pfRes = await fetch(`/api/park-fees?countyId=${effectiveDestId}`);
-        if (pfRes.ok) {
-          const pfData = await pfRes.json();
-          const parkFees: any[] = Array.isArray(pfData) ? pfData : [];
-          // Keep the raw (unfiltered) list so we can re-apply the date filter
-          // when startDate or the edited day changes.
-          setRawModalParkFees(parkFees);
-          applyParkFeeFilter(parkFees, dateStr ?? null, dayIdx);
-        } else {
-          setRawModalParkFees([]);
-          setModalParkFees([]);
-          setSelectedAdultFeeIds([]);
-          setSelectedChildFeeIds([]);
-        }
-      } catch {
-        setRawModalParkFees([]);
-        setModalParkFees([]);
-        setSelectedAdultFeeIds([]);
-        setSelectedChildFeeIds([]);
-      }
+      await loadParkFeesForDestination(effectiveDestId, dateStr ?? null, dayIdx);
 
       const modalRoomTypeList = roomTypes.map((rt: any) => {
         const matchingPrice = prices.find((p) => p.roomType?.id === rt.id);
@@ -834,6 +827,38 @@ export default function RateCalculator({
       );
       setSelectedAdultFeeIds(adultFee ? [adultFee.id] : []);
       setSelectedChildFeeIds(childFee ? [childFee.id] : []);
+    }
+  }
+
+  /** Load park fees for a destination, filtered to the given date.
+   *  Called when the destination changes (even without a hotel selected) so
+   *  park fees appear in Step 7 as soon as a destination is picked. */
+  async function loadParkFeesForDestination(destId: number | null, dateStr: string | null, dayIndex?: number) {
+    if (!destId) {
+      setRawModalParkFees([]);
+      setModalParkFees([]);
+      setSelectedAdultFeeIds([]);
+      setSelectedChildFeeIds([]);
+      return;
+    }
+    try {
+      const pfRes = await fetch(`/api/park-fees?countyId=${destId}`);
+      if (pfRes.ok) {
+        const pfData = await pfRes.json();
+        const parkFees: any[] = Array.isArray(pfData) ? pfData : [];
+        setRawModalParkFees(parkFees);
+        applyParkFeeFilter(parkFees, dateStr ?? null, dayIndex);
+      } else {
+        setRawModalParkFees([]);
+        setModalParkFees([]);
+        setSelectedAdultFeeIds([]);
+        setSelectedChildFeeIds([]);
+      }
+    } catch {
+      setRawModalParkFees([]);
+      setModalParkFees([]);
+      setSelectedAdultFeeIds([]);
+      setSelectedChildFeeIds([]);
     }
   }
 
