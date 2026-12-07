@@ -761,8 +761,10 @@ export default function RateCalculator({
     const targetDate = new Date(dateStr + 'T00:00:00Z');
     const season = transportFeeSeasons.find((s) => {
       if (!s.startDate || !s.endDate) return false;
-      const sStart = new Date(s.startDate + 'T00:00:00Z');
-      const sEnd = new Date(s.endDate + 'T00:00:00Z');
+      // dateStr is a bare date — add UTC midnight.
+      // season start/end come from the API as full ISO strings — use as-is.
+      const sStart = new Date(s.startDate);
+      const sEnd = new Date(s.endDate);
       return sStart <= targetDate && sEnd >= targetDate;
     });
     return season?.id ?? null;
@@ -779,9 +781,11 @@ export default function RateCalculator({
     if (!dateStr) return true;
     if (!f.seasonId) return true;
     if (!f.seasonStart || !f.seasonEnd) return false;
+    // dateStr is a bare date ("2027-06-09") — add UTC midnight.
+    // seasonStart/seasonEnd come from the API as full ISO strings — use as-is.
     const d = new Date(dateStr + 'T00:00:00Z');
-    const s = new Date(f.seasonStart + 'T00:00:00Z');
-    const e = new Date(f.seasonEnd + 'T00:00:00Z');
+    const s = new Date(f.seasonStart);
+    const e = new Date(f.seasonEnd);
     return s <= d && d <= e;
   }
 
