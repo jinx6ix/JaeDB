@@ -42,6 +42,7 @@ export default function ParkFeesPage() {
   const [saving, setSaving] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+const [deletingSeasonId, setDeletingSeasonId] = useState<string | null>(null);
   const [error, setError] = useState('');
 
   const [countySearch, setCountySearch] = useState('');
@@ -227,6 +228,25 @@ export default function ParkFeesPage() {
       setError(err.message || 'Delete failed');
     } finally {
       setDeletingId(null);
+    }
+  }
+
+  async function deleteSeason(id: string) {
+    if (!confirm('Delete this season? Park fees linked to it will prevent deletion.')) return;
+    setDeletingSeasonId(id);
+    try {
+      const res = await fetch('/api/park-fee-seasons/' + id, { method: 'DELETE' });
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({}));
+        throw new Error(errBody.error || 'Delete failed');
+      }
+      setSeasons((prev) => prev.filter((s) => s.id !== id));
+      // Clear the season selection on the form if it pointed to the deleted season
+      if (form.seasonId === id) setFormField('seasonId', '');
+    } catch (err: any) {
+      setError(err.message || 'Delete failed');
+    } finally {
+      setDeletingSeasonId(null);
     }
   }
 
@@ -425,6 +445,41 @@ export default function ParkFeesPage() {
           className="input w-full max-w-sm"
         />
       </div>
+
+      {/* Seasons list */}
+      {seasons.length > 0 && (
+        <div className="card p-0 overflow-hidden">
+          <div className="px-4 py-3 bg-gray-50 border-b border-gray-200 flex items-center justify-between">
+            <h3 className="font-semibold text-gray-800 text-sm">Seasons</h3>
+            <span className="text-xs text-gray-500">{seasons.length} season(s)</span>
+          </div>
+          <div className="divide-y divide-gray-100">
+            {seasons.map((s) => (
+              <div key={s.id} className="px-4 py-3 flex items-center justify-between text-sm">
+                <div>
+                  <div className="font-medium text-gray-800">{s.name}</div>
+                  <div className="text-xs text-gray-500">
+                    {s.startDate && s.endDate ? `${new Date(s.startDate).toLocaleDateString()} → ${new Date(s.endDate).toLocaleDateString()}` : 'Year-round'}
+                    {s.notes ? ` · ${s.notes}` : ''}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  {deletingSeasonId === s.id ? (
+                    <button disabled className="text-gray-400 text-xs">…</button>
+                  ) : (
+                    <button
+                      onClick={() => deleteSeason(s.id)}
+                      className="text-xs text-red-500 hover:text-red-700 underline"
+                    >
+                      Delete
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Table */}
       <div className="card p-0 overflow-hidden overflow-x-auto">

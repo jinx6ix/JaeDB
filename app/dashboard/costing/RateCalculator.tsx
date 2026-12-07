@@ -177,6 +177,9 @@ export default function RateCalculator({
     seasonStart: string | null;
     seasonEnd: string | null;
   }[]>([]);
+  // Raw (unfiltered) park fees for the selected destination, with season info.
+  // Used to re-apply the date filter when startDate or the edited day changes.
+  const [rawModalParkFees, setRawModalParkFees] = useState<any[]>([]);
   // Selected park-fee IDs per category — drives the checkbox UI and the totals.
   const [selectedAdultFeeIds, setSelectedAdultFeeIds] = useState<string[]>([]);
   const [selectedChildFeeIds, setSelectedChildFeeIds] = useState<string[]>([]);
@@ -522,6 +525,8 @@ export default function RateCalculator({
     setModalExtraBeds(row.extraBeds ?? 0);
     setSelectedAdultFeeIds([]);
     setSelectedChildFeeIds([]);
+    setModalParkFees([]);
+    setRawModalParkFees([]);
     setModalTransportTotal(row.transportTotal ?? 0);
     setModalExtrasTotal(row.extrasTotal ?? 0);
     setModalHasFlight(row.hasFlight ?? false);
@@ -559,6 +564,7 @@ export default function RateCalculator({
     setSelectedAdultFeeIds([]);
     setSelectedChildFeeIds([]);
     setModalParkFees([]);
+    setRawModalParkFees([]);
     setModalTransportTotal(0);
     setModalExtrasTotal(0);
     setModalHasFlight(false);
@@ -646,49 +652,18 @@ export default function RateCalculator({
         if (pfRes.ok) {
           const pfData = await pfRes.json();
           const parkFees: any[] = Array.isArray(pfData) ? pfData : [];
-          const applicable = parkFees.filter((f: any) =>
-            isParkFeeApplicableOnDate(
-              {
-                seasonId: f.seasonId || null,
-                seasonStart: f.season?.startDate || null,
-                seasonEnd: f.season?.endDate || null,
-              },
-              dateStr ?? null
-            )
-          );
-          setModalParkFees(
-            applicable.map((f: any) => ({
-              id: f.id,
-              name: f.name,
-              fee: Number(f.fee || 0),
-              childRate: f.childRate != null ? Number(f.childRate) : null,
-              currency: f.currency || 'USD',
-              seasonId: f.seasonId || null,
-              seasonName: f.season?.name || null,
-              seasonStart: f.season?.startDate || null,
-              seasonEnd: f.season?.endDate || null,
-            }))
-          );
-          // Auto-select an adult-fee and a child-fee whose amount matches the
-          // row's current totals (when re-editing an existing day row).
-          const row = dayRows[dayIdx];
-          const adultFee = applicable.find(
-            (f: any) => row?.parkFeeAdultTotal > 0 && Number(f.fee) === row.parkFeeAdultTotal
-          );
-          const childFee = applicable.find(
-            (f: any) =>
-              row?.parkFeeChildTotal > 0 &&
-              f.childRate != null &&
-              Number(f.childRate) === row.parkFeeChildTotal
-          );
-          setSelectedAdultFeeIds(adultFee ? [adultFee.id] : []);
-          setSelectedChildFeeIds(childFee ? [childFee.id] : []);
+          // Keep the raw (unfiltered) list so we can re-apply the date filter
+          // when startDate or the edited day changes.
+          setRawModalParkFees(parkFees);
+          applyParkFeeFilter(dateStr ?? null, dayIdx);
         } else {
+          setRawModalParkFees([]);
           setModalParkFees([]);
           setSelectedAdultFeeIds([]);
           setSelectedChildFeeIds([]);
         }
       } catch {
+        setRawModalParkFees([]);
         setModalParkFees([]);
         setSelectedAdultFeeIds([]);
         setSelectedChildFeeIds([]);
@@ -817,6 +792,50 @@ export default function RateCalculator({
     return s <= d && d <= e;
   }
 
+  /** Filter raw park fees to those applicable on the given date, map to UI shape,
+   *  and auto-select fees matching the row's current totals (when re-editing). */
+  function applyParkFeeFilter(dateStr: string | null, dayIndex?: number) {
+    const applicable = rawModalParkFees.filter((f: any) =>
+      isParkFeeApplicableOnDate(
+        {
+          seasonId: f.seasonId || null,
+          seasonStart: f.season?.startDate || null,
+          seasonEnd: f.season?.endDate || null,
+        },
+        dateStr
+      )
+    );
+    setModalParkFees(
+      applicable.map((f: any) => ({
+        id: f.id,
+        name: f.name,
+        fee: Number(f.fee || 0),
+        childRate: f.childRate != null ? Number(f.childRate) : null,
+        currency: f.currency || 'USD',
+        seasonId: f.seasonId || null,
+        seasonName: f.season?.name || null,
+        seasonStart: f.season?.startDate || null,
+        seasonEnd: f.season?.endDate || null,
+      }))
+    );
+    // Auto-select fees matching the row's current totals (when re-editing).
+    const idx = dayIndex ?? editingDay;
+    if (idx != null) {
+      const row = dayRows[idx];
+      const adultFee = applicable.find(
+        (f: any) => row?.parkFeeAdultTotal > 0 && Number(f.fee) === row.parkFeeAdultTotal
+      );
+      const childFee = applicable.find(
+        (f: any) =>
+          row?.parkFeeChildTotal > 0 &&
+          f.childRate != null &&
+          Number(f.childRate) === row.parkFeeChildTotal
+      );
+      setSelectedAdultFeeIds(adultFee ? [adultFee.id] : []);
+      setSelectedChildFeeIds(childFee ? [childFee.id] : []);
+    }
+  }
+
   /** Calculate accommodation total based on traveller count rules:
    * 1 → single room rate; even → double per-sharing × adults; odd > 1 → double/triple.
    */
@@ -895,6 +914,15 @@ export default function RateCalculator({
       if (row.hotelId) fetchRates(i, row.hotelId, boardBasis, dayDate(i));
     });
   }, [startDate, boardBasis]);
+
+  // Re-apply park-fee date filtering when the start date, edited day, or
+  // destination changes while the day editor is open. This ensures the park
+  // fees offered match the season that covers each day's date.
+  useEffect(() => {
+    if (!editingDay || !startDate || !modalDestId || rawModalParkFees.length === 0) return;
+    const dateStr = dayDate(editingDay);
+    applyParkFeeFilter(dateStr ?? null, editingDay);
+  }, [startDate, editingDay, modalDestId, rawModalParkFees]);
 
   const refreshData = async () => {
     // Fetch each endpoint independently so one failure doesn't crash the whole refresh.
