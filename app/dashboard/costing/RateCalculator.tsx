@@ -655,7 +655,7 @@ export default function RateCalculator({
           // Keep the raw (unfiltered) list so we can re-apply the date filter
           // when startDate or the edited day changes.
           setRawModalParkFees(parkFees);
-          applyParkFeeFilter(dateStr ?? null, dayIdx);
+          applyParkFeeFilter(parkFees, dateStr ?? null, dayIdx);
         } else {
           setRawModalParkFees([]);
           setModalParkFees([]);
@@ -793,9 +793,10 @@ export default function RateCalculator({
   }
 
   /** Filter raw park fees to those applicable on the given date, map to UI shape,
-   *  and auto-select fees matching the row's current totals (when re-editing). */
-  function applyParkFeeFilter(dateStr: string | null, dayIndex?: number) {
-    const applicable = rawModalParkFees.filter((f: any) =>
+   *  and auto-select fees matching the row's current totals (when re-editing).
+   *  `fees` is passed explicitly to avoid reading stale state closure. */
+  function applyParkFeeFilter(fees: any[], dateStr: string | null, dayIndex?: number) {
+    const applicable = fees.filter((f: any) =>
       isParkFeeApplicableOnDate(
         {
           seasonId: f.seasonId || null,
@@ -919,9 +920,9 @@ export default function RateCalculator({
   // destination changes while the day editor is open. This ensures the park
   // fees offered match the season that covers each day's date.
   useEffect(() => {
-    if (!editingDay || !startDate || !modalDestId || rawModalParkFees.length === 0) return;
+    if (!editingDay || !modalDestId || rawModalParkFees.length === 0) return;
     const dateStr = dayDate(editingDay);
-    applyParkFeeFilter(dateStr ?? null, editingDay);
+    applyParkFeeFilter(rawModalParkFees, dateStr ?? null, editingDay);
   }, [startDate, editingDay, modalDestId, rawModalParkFees]);
 
   const refreshData = async () => {
