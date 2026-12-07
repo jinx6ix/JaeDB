@@ -653,7 +653,7 @@ export default function RateCalculator({
                 seasonStart: f.season?.startDate || null,
                 seasonEnd: f.season?.endDate || null,
               },
-              dateStr
+              dateStr ?? null
             )
           );
           setModalParkFees(
