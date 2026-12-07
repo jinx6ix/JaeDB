@@ -30,7 +30,7 @@ export async function PUT(
 
   const { id } = await params;
   const body = await req.json();
-  const { countyId, name, fee, currency, seasonId, seasonName, notes } = body;
+  const { countyId, name, fee, currency, seasonId, seasonName, notes, childRate } = body;
 
   try {
     const parkFee = await prisma.parkFee.update({
@@ -40,6 +40,7 @@ export async function PUT(
         name: name !== undefined ? name.trim() : undefined,
         fee: fee !== undefined ? Number(fee) : undefined,
         currency: currency !== undefined ? currency : undefined,
+        childRate: childRate !== undefined ? Number(childRate) : null,
         seasonId: seasonId !== undefined ? seasonId : undefined,
         seasonName: seasonName !== undefined ? seasonName : undefined,
         notes: notes !== undefined ? notes : undefined,

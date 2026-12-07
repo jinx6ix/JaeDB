@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
-    const { countyId, name, fee, currency, seasonId, seasonName, notes } = body;
+    const { countyId, name, fee, currency, seasonId, seasonName, notes, childRate } = body;
 
     if (!countyId || !name || fee === undefined) {
       return NextResponse.json({ error: 'countyId, name and fee are required' }, { status: 400 });
@@ -40,6 +40,7 @@ export async function POST(req: NextRequest) {
         name: name.trim(),
         fee: Number(fee),
         currency: currency || 'USD',
+        childRate: childRate !== undefined ? Number(childRate) : null,
         seasonId: seasonId || null,
         seasonName: seasonName || null,
         notes: notes || null,
