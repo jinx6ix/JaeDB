@@ -253,6 +253,7 @@ export function ItineraryPDF({ itinerary, costSheet, imagesByDay, counties, hote
   selectedPaxCosting?: { pax: number; grandtotal: number };
   selectedPaxCostings?: { pax: number; grandtotal: number }[];
 }) {
+  const paxOptions = selectedPaxCostings ?? [];
   const b = itinerary.booking;
   const hasBooking = !!b;
   const dayCount = itinerary.days.length;
@@ -465,10 +466,10 @@ export function ItineraryPDF({ itinerary, costSheet, imagesByDay, counties, hote
     );
   });
 
-  const costPage = costSheet ? React.createElement(Page, { size: [PAGE_WIDTH, costPageHeight], style: S.page, key: 'cost-page' },
+  const costPage = (costSheet || paxOptions.length > 0) ? React.createElement(Page, { size: [PAGE_WIDTH, costPageHeight], style: S.page, key: 'cost-page' },
     React.createElement(View, { style: S.section },
       React.createElement(Text, { style: S.sectionTitle }, 'Cost Breakdown'),
-      costItems.length > 0 && React.createElement(View, { style: S.costTable },
+      costSheet && costItems.length > 0 && React.createElement(View, { style: S.costTable },
         React.createElement(View, { style: S.tHead },
           React.createElement(Text, { style: [S.tCellHd, { flex: 2 }] }, 'Item'),
           React.createElement(Text, { style: [S.tCellHd, { flex: 1, textAlign: 'right' }] }, 'Qty'),
@@ -497,7 +498,7 @@ export function ItineraryPDF({ itinerary, costSheet, imagesByDay, counties, hote
             ),
           ),
         ),
-        costSheet.included && React.createElement(View, null,
+        costSheet && costSheet.included && React.createElement(View, null,
           React.createElement(Text, { style: [S.sideLabel, { marginBottom: 4 }] }, '✓ Included'),
           React.createElement(View, { style: { marginLeft: 6 } },
             ...String(costSheet.included).split(/[\n,•-]+/).filter(Boolean).map((item, idx) =>
@@ -513,7 +514,7 @@ export function ItineraryPDF({ itinerary, costSheet, imagesByDay, counties, hote
             ),
           ),
         ),
-        costSheet.excluded && React.createElement(View, { style: { marginTop: 8 } },
+        costSheet && costSheet.excluded && React.createElement(View, { style: { marginTop: 8 } },
           React.createElement(Text, { style: [S.sideLabel, { marginBottom: 4 }] }, '✗ Excluded'),
           React.createElement(View, { style: { marginLeft: 6 } },
             ...String(costSheet.excluded).split(/[\n,•-]+/).filter(Boolean).map((item, idx) =>
@@ -522,7 +523,7 @@ export function ItineraryPDF({ itinerary, costSheet, imagesByDay, counties, hote
           ),
         ),
       ),
-      costSheet.paymentInstructions && React.createElement(View, { style: S.paymentBox },
+      costSheet && costSheet.paymentInstructions && React.createElement(View, { style: S.paymentBox },
         React.createElement(Text, { style: [S.sideLabel, { marginBottom: 4 }] }, '💳 Payment Details'),
         React.createElement(Text, { style: S.sideTxt }, costSheet.paymentInstructions),
       ),
@@ -568,5 +569,5 @@ export function ItineraryPDF({ itinerary, costSheet, imagesByDay, counties, hote
     React.createElement(Text, { style: S.pageNum, render: ({ pageNumber, totalPages }: any) => `${pageNumber} / ${totalPages}` }),
   ) : null;
 
-  return React.createElement(Document, { title: itinerary.title }, costSheet ? [firstPage, costPage, ...dayPages] : [firstPage, ...dayPages]);
+  return React.createElement(Document, { title: itinerary.title }, [firstPage, costPage, ...dayPages]);
 }
