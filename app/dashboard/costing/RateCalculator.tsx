@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { calculateSafariRates } from '@/lib/safari-rate-calculation';
 
 // =============================================================================
@@ -163,10 +163,37 @@ export default function RateCalculator({
   const [modalVehicleId, setModalVehicleId] = useState<string>('');
   const [modalExtraBeds, setModalExtraBeds] = useState(0);
   const [modalRateType, setModalRateType] = useState<'single' | 'pps' | 'mixed' | null>(null);
-  // Park fees available for the selected destination (county).
-  const [modalParkFees, setModalParkFees] = useState<{ id: string; name: string; fee: number; currency: string }[]>([]);
-  const [modalParkFeeAdult, setModalParkFeeAdult] = useState(0);
-  const [modalParkFeeChild, setModalParkFeeChild] = useState(0);
+  // Park fees available for the selected destination (county), filtered to the
+  // day's date so only fees whose season covers that date (or year-round fees)
+  // are offered.
+  const [modalParkFees, setModalParkFees] = useState<{
+    id: string;
+    name: string;
+    fee: number;
+    childRate: number | null;
+    currency: string;
+    seasonId: string | null;
+    seasonName: string | null;
+    seasonStart: string | null;
+    seasonEnd: string | null;
+  }[]>([]);
+  // Selected park-fee IDs per category — drives the checkbox UI and the totals.
+  const [selectedAdultFeeIds, setSelectedAdultFeeIds] = useState<string[]>([]);
+  const [selectedChildFeeIds, setSelectedChildFeeIds] = useState<string[]>([]);
+  const modalParkFeeAdult = useMemo(
+    () =>
+      modalParkFees
+        .filter((f) => selectedAdultFeeIds.includes(f.id))
+        .reduce((s, f) => s + f.fee, 0),
+    [modalParkFees, selectedAdultFeeIds]
+  );
+  const modalParkFeeChild = useMemo(
+    () =>
+      modalParkFees
+        .filter((f) => f.childRate != null && selectedChildFeeIds.includes(f.id))
+        .reduce((s, f) => s + (f.childRate || 0), 0),
+    [modalParkFees, selectedChildFeeIds]
+  );
   const [modalTransportTotal, setModalTransportTotal] = useState(0);
   const [modalExtrasTotal, setModalExtrasTotal] = useState(0);
   const [modalHasFlight, setModalHasFlight] = useState(false);
@@ -493,8 +520,8 @@ export default function RateCalculator({
     setModalHotelId(row.hotelId);
     setModalRoomTypeId(row.selectedRateId?.toString() || '');
     setModalExtraBeds(row.extraBeds ?? 0);
-    setModalParkFeeAdult(row.parkFeeAdultTotal ?? 0);
-    setModalParkFeeChild(row.parkFeeChildTotal ?? 0);
+    setSelectedAdultFeeIds([]);
+    setSelectedChildFeeIds([]);
     setModalTransportTotal(row.transportTotal ?? 0);
     setModalExtrasTotal(row.extrasTotal ?? 0);
     setModalHasFlight(row.hasFlight ?? false);
@@ -529,8 +556,8 @@ export default function RateCalculator({
     setModalRoomTypeId('');
     setModalVehicleId('');
     setModalExtraBeds(0);
-    setModalParkFeeAdult(0);
-    setModalParkFeeChild(0);
+    setSelectedAdultFeeIds([]);
+    setSelectedChildFeeIds([]);
     setModalParkFees([]);
     setModalTransportTotal(0);
     setModalExtrasTotal(0);
@@ -610,33 +637,61 @@ export default function RateCalculator({
       }
       setModalPrices(prices);
 
-      // Pre-load park fees for the hotel's county so Step 7 auto-fills.
+      // Pre-load park fees for the hotel's county, filtered to this day's date
+      // so only fees whose season covers the date (or year-round fees) are offered.
+      const dayIdx = dayIndex ?? editingDay;
+      const dateStr = startDate && dayIdx != null ? dayDate(dayIdx) : null;
       try {
         const pfRes = await fetch(`/api/park-fees?countyId=${effectiveDestId}`);
         if (pfRes.ok) {
           const pfData = await pfRes.json();
           const parkFees: any[] = Array.isArray(pfData) ? pfData : [];
+          const applicable = parkFees.filter((f: any) =>
+            isParkFeeApplicableOnDate(
+              {
+                seasonId: f.seasonId || null,
+                seasonStart: f.season?.startDate || null,
+                seasonEnd: f.season?.endDate || null,
+              },
+              dateStr
+            )
+          );
           setModalParkFees(
-            parkFees.map((f: any) => ({
+            applicable.map((f: any) => ({
               id: f.id,
               name: f.name,
               fee: Number(f.fee || 0),
+              childRate: f.childRate != null ? Number(f.childRate) : null,
               currency: f.currency || 'USD',
+              seasonId: f.seasonId || null,
+              seasonName: f.season?.name || null,
+              seasonStart: f.season?.startDate || null,
+              seasonEnd: f.season?.endDate || null,
             }))
           );
-          const adultFee = parkFees.find((f) => f.name?.toLowerCase().includes('adult'));
-          const childFee = parkFees.find((f) => f.name?.toLowerCase().includes('child'));
-          setModalParkFeeAdult(adultFee ? Number(adultFee.fee) : 0);
-          setModalParkFeeChild(childFee ? Number(childFee.fee) : 0);
+          // Auto-select an adult-fee and a child-fee whose amount matches the
+          // row's current totals (when re-editing an existing day row).
+          const row = dayRows[dayIdx];
+          const adultFee = applicable.find(
+            (f: any) => row?.parkFeeAdultTotal > 0 && Number(f.fee) === row.parkFeeAdultTotal
+          );
+          const childFee = applicable.find(
+            (f: any) =>
+              row?.parkFeeChildTotal > 0 &&
+              f.childRate != null &&
+              Number(f.childRate) === row.parkFeeChildTotal
+          );
+          setSelectedAdultFeeIds(adultFee ? [adultFee.id] : []);
+          setSelectedChildFeeIds(childFee ? [childFee.id] : []);
         } else {
           setModalParkFees([]);
-          setModalParkFeeAdult(0);
-          setModalParkFeeChild(0);
+          setSelectedAdultFeeIds([]);
+          setSelectedChildFeeIds([]);
         }
       } catch {
         setModalParkFees([]);
-        setModalParkFeeAdult(0);
-        setModalParkFeeChild(0);
+        setSelectedAdultFeeIds([]);
+        setSelectedChildFeeIds([]);
       }
 
       const modalRoomTypeList = roomTypes.map((rt: any) => {
@@ -743,6 +798,23 @@ export default function RateCalculator({
       return sStart <= targetDate && sEnd >= targetDate;
     });
     return season?.id ?? null;
+  }
+
+  /** True when this park fee applies on the given date:
+   *  - no season → year-round (always applies)
+   *  - has a season → date falls within [startDate, endDate]
+   */
+  function isParkFeeApplicableOnDate(
+    f: { seasonId: string | null; seasonStart: string | null; seasonEnd: string | null },
+    dateStr: string | null
+  ): boolean {
+    if (!dateStr) return true;
+    if (!f.seasonId) return true;
+    if (!f.seasonStart || !f.seasonEnd) return false;
+    const d = new Date(dateStr + 'T00:00:00Z');
+    const s = new Date(f.seasonStart + 'T00:00:00Z');
+    const e = new Date(f.seasonEnd + 'T00:00:00Z');
+    return s <= d && d <= e;
   }
 
   /** Calculate accommodation total based on traveller count rules:
@@ -1010,6 +1082,9 @@ export default function RateCalculator({
   const selectedClientObj = localClients.find((c) => c.id === clientId);
   const selectedAgent = localAgents.find((a) => a.id === agentId);
   const selectedBooking = localBookings.find((b) => b.id === bookingId);
+
+  // Date of the day currently being edited, used to match park-fee seasons.
+  const modalDateStr = editingDay != null && startDate ? dayDate(editingDay) : null;
 
   function buildPayload() {
     const safe = (n: number) => (isNaN(n) ? 0 : n);
@@ -1761,40 +1836,92 @@ export default function RateCalculator({
 
                 {/* Step 7: Park Fees */}
                 <div className="border-b border-gray-100 pb-2">
-                  <label className="label text-xs block mb-1">7. Park Fees (group total)</label>
+                  <label className="label text-xs block mb-1">
+                    7. Park Fees (group total)
+                  </label>
                   {modalParkFees.length === 0 && (
-                    <p className="text-xs text-gray-400 mb-2">No park fees for this destination.</p>
+                    <p className="text-xs text-gray-400 mb-2">
+                      No park fees for this destination on {modalDateStr ?? 'the selected day'}.
+                    </p>
                   )}
                   {modalParkFees.length > 0 && (
                     <div className="space-y-2">
                       {modalParkFees.map((pf) => {
-                        const isAdult = pf.name?.toLowerCase().includes('adult');
-                        const isChild = pf.name?.toLowerCase().includes('child');
-                        const isSelected = isAdult
-                          ? modalParkFeeAdult === pf.fee
-                          : isChild
-                            ? modalParkFeeChild === pf.fee
-                            : false;
+                        const adultSelected = selectedAdultFeeIds.includes(pf.id);
+                        const childSelected =
+                          pf.childRate != null && selectedChildFeeIds.includes(pf.id);
+                        const seasonLabel = pf.seasonName
+                          ? `${pf.seasonName} (${pf.seasonStart} → ${pf.seasonEnd})`
+                          : 'Year-round';
                         return (
-                          <div key={pf.id} className="flex items-center gap-2">
-                            <input
-                              type="checkbox"
-                              checked={isSelected}
-                              onChange={(e) => {
-                                const val = e.target.checked ? pf.fee : 0;
-                                if (isAdult) setModalParkFeeAdult(val);
-                                else if (isChild) setModalParkFeeChild(val);
-                              }}
-                              className="rounded"
-                            />
-                            <label className="text-xs text-gray-700 cursor-pointer">
-                              {pf.name} — {currency} {pf.fee?.toFixed(0)}
-                            </label>
+                          <div key={pf.id} className="border border-gray-100 rounded p-2">
+                            <div className="flex items-start gap-2 mb-1">
+                              <span className="text-xs font-medium text-gray-800">
+                                {pf.name}
+                              </span>
+                              <span className="ml-auto text-[10px] text-gray-400">
+                                {seasonLabel}
+                              </span>
+                            </div>
+                            <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
+                              {pf.fee > 0 && (
+                                <div>
+                                  <label className="block text-xs text-gray-600 mb-0.5">
+                                    Adult
+                                  </label>
+                                  <div className="flex items-center gap-1">
+                                    <input
+                                      type="checkbox"
+                                      checked={adultSelected}
+                                      onChange={(e) =>
+                                        setSelectedAdultFeeIds((prev) =>
+                                          e.target.checked
+                                            ? [...prev, pf.id]
+                                            : prev.filter((id) => id !== pf.id)
+                                        )
+                                      }
+                                      className="rounded"
+                                    />
+                                    <span className="text-gray-700">
+                                      {currency} {pf.fee.toFixed(0)}
+                                    </span>
+                                  </div>
+                                </div>
+                              )}
+                              {pf.childRate != null && pf.childRate > 0 && (
+                                <div>
+                                  <label className="block text-xs text-gray-600 mb-0.5">
+                                    Child
+                                  </label>
+                                  <div className="flex items-center gap-1">
+                                    <input
+                                      type="checkbox"
+                                      checked={childSelected}
+                                      onChange={(e) =>
+                                        setSelectedChildFeeIds((prev) =>
+                                          e.target.checked
+                                            ? [...prev, pf.id]
+                                            : prev.filter((id) => id !== pf.id)
+                                        )
+                                      }
+                                      className="rounded"
+                                    />
+                                    <span className="text-gray-700">
+                                      {currency} {pf.childRate.toFixed(0)}
+                                    </span>
+                                  </div>
+                                </div>
+                              )}
+                            </div>
                           </div>
                         );
                       })}
                     </div>
                   )}
+                  <div className="mt-1 flex gap-4 text-xs text-gray-500">
+                    <span>Adult total: {currency} {modalParkFeeAdult.toFixed(0)}</span>
+                    <span>Child total: {currency} {modalParkFeeChild.toFixed(0)}</span>
+                  </div>
                 </div>
 
                 {/* Step 8: Transport */}

@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
 
   const parkFees = await prisma.parkFee.findMany({
     where: countyId ? { countyId: Number(countyId) } : {},
-    include: { county: true },
+    include: { county: true, season: true },
     orderBy: { createdAt: 'desc' },
   });
   return NextResponse.json(parkFees);
