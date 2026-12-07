@@ -8,13 +8,14 @@ const DEEP_ORANGE = '#C24F00';
 
 interface County { id: number; name: string; region?: string | null; }
 interface ParkFeeSeason { id: string; name: string; startDate?: string | null; endDate?: string | null; notes?: string | null; createdAt: string; }
-interface ParkFee { id: string; countyId: number; name: string; fee: number; currency: string; childRate: number | null; seasonId?: string | null; notes?: string | null; createdAt: string; county: County; season?: ParkFeeSeason | null; }
+interface ParkFee { id: string; countyId: number; name: string; fee: number; currency: string; childRate: number | null; seasonName: string | null; seasonId?: string | null; notes?: string | null; createdAt: string; county: County; season?: ParkFeeSeason | null; }
 
 interface ParkFeeForm {
   countyId: string;
   name: string;
   fee: string;
   childRate: string;
+  seasonName: string;
   currency: string;
   seasonId: string;
   notes: string;
@@ -25,6 +26,7 @@ const DEFAULT_FORM: ParkFeeForm = {
   name: '',
   fee: '',
   childRate: '',
+  seasonName: '',
   currency: 'USD',
   seasonId: '',
   notes: '',
@@ -156,6 +158,7 @@ export default function ParkFeesPage() {
           name: form.name.trim(),
           fee: Number(form.fee),
           childRate: form.childRate ? Number(form.childRate) : null,
+          seasonName: form.seasonName || null,
           currency: form.currency || 'USD',
           seasonId: form.seasonId || null,
           notes: form.notes.trim() || null,
@@ -192,6 +195,7 @@ export default function ParkFeesPage() {
           name: form.name.trim(),
           fee: Number(form.fee),
           childRate: form.childRate ? Number(form.childRate) : null,
+          seasonName: form.seasonName || null,
           currency: form.currency || 'USD',
           seasonId: form.seasonId || null,
           notes: form.notes.trim() || null,
@@ -233,6 +237,7 @@ export default function ParkFeesPage() {
       name: f.name,
       fee: String(f.fee),
       childRate: f.childRate != null ? String(f.childRate) : '',
+      seasonName: f.seasonName || '',
       currency: f.currency,
       seasonId: f.seasonId || '',
       notes: f.notes || '',
@@ -340,6 +345,10 @@ export default function ParkFeesPage() {
                 <option>EUR</option>
               </select>
             </div>
+            <div>
+              <label className="label">Season Name</label>
+              <input type="text" className="input" value={form.seasonName} onChange={(e) => setFormField('seasonName', e.target.value)} placeholder="e.g. Peak Season 2026" />
+            </div>
             <div className="col-span-2">
               <div className="flex items-end gap-2">
                 <div className="flex-1">
@@ -422,7 +431,7 @@ export default function ParkFeesPage() {
         <table className="w-full text-sm">
           <thead className="bg-gray-50 border-b border-gray-200">
             <tr>
-              {['Park / Conservancy','Destination','Fee','Child Rate','Currency','Season','Notes'].map((h) => (
+              {['Park / Conservancy','Destination','Fee','Child Rate','Season Name','Currency','Season','Notes'].map((h) => (
                 <th key={h} className="text-left px-4 py-3 font-medium text-gray-600">{h}</th>
               ))}
               <th className="px-4 py-3 text-right"></th>
@@ -430,7 +439,7 @@ export default function ParkFeesPage() {
           </thead>
           <tbody className="divide-y divide-gray-100">
             {filtered.length === 0 && (
-              <tr><td colSpan={7} className="text-center text-gray-400 py-10">No park fees found.</td></tr>
+              <tr><td colSpan={8} className="text-center text-gray-400 py-10">No park fees found.</td></tr>
             )}
             {filtered.map((f) => (
               <tr key={f.id} className="hover:bg-gray-50">
@@ -438,6 +447,7 @@ export default function ParkFeesPage() {
                 <td className="px-4 py-2 text-gray-600">{f.county.name}</td>
                 <td className="px-4 py-2 font-mono">{f.fee.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
                 <td className="px-4 py-2 font-mono text-gray-500">{f.childRate != null ? f.childRate.toLocaleString(undefined, { minimumFractionDigits: 2 }) : '—'}</td>
+                <td className="px-4 py-2 text-gray-500">{f.seasonName || '—'}</td>
                 <td className="px-4 py-2 text-gray-500">{f.currency}</td>
                 <td className="px-4 py-2 text-gray-600">{f.season?.name || '—'}</td>
                 <td className="px-4 py-2 text-gray-600 truncate max-w-[200px]">{f.notes || '—'}</td>

@@ -45,6 +45,7 @@ export type ParkFeeMinAggregateOutputType = {
   fee: number | null
   currency: string | null
   childRate: number | null
+  seasonName: string | null
   seasonId: string | null
   notes: string | null
   createdAt: Date | null
@@ -58,6 +59,7 @@ export type ParkFeeMaxAggregateOutputType = {
   fee: number | null
   currency: string | null
   childRate: number | null
+  seasonName: string | null
   seasonId: string | null
   notes: string | null
   createdAt: Date | null
@@ -71,6 +73,7 @@ export type ParkFeeCountAggregateOutputType = {
   fee: number
   currency: number
   childRate: number
+  seasonName: number
   seasonId: number
   notes: number
   createdAt: number
@@ -98,6 +101,7 @@ export type ParkFeeMinAggregateInputType = {
   fee?: true
   currency?: true
   childRate?: true
+  seasonName?: true
   seasonId?: true
   notes?: true
   createdAt?: true
@@ -111,6 +115,7 @@ export type ParkFeeMaxAggregateInputType = {
   fee?: true
   currency?: true
   childRate?: true
+  seasonName?: true
   seasonId?: true
   notes?: true
   createdAt?: true
@@ -124,6 +129,7 @@ export type ParkFeeCountAggregateInputType = {
   fee?: true
   currency?: true
   childRate?: true
+  seasonName?: true
   seasonId?: true
   notes?: true
   createdAt?: true
@@ -224,6 +230,7 @@ export type ParkFeeGroupByOutputType = {
   fee: number
   currency: string
   childRate: number | null
+  seasonName: string | null
   seasonId: string | null
   notes: string | null
   createdAt: Date
@@ -260,6 +267,7 @@ export type ParkFeeWhereInput = {
   fee?: Prisma.FloatFilter<"ParkFee"> | number
   currency?: Prisma.StringFilter<"ParkFee"> | string
   childRate?: Prisma.FloatNullableFilter<"ParkFee"> | number | null
+  seasonName?: Prisma.StringNullableFilter<"ParkFee"> | string | null
   seasonId?: Prisma.StringNullableFilter<"ParkFee"> | string | null
   notes?: Prisma.StringNullableFilter<"ParkFee"> | string | null
   createdAt?: Prisma.DateTimeFilter<"ParkFee"> | Date | string
@@ -275,6 +283,7 @@ export type ParkFeeOrderByWithRelationInput = {
   fee?: Prisma.SortOrder
   currency?: Prisma.SortOrder
   childRate?: Prisma.SortOrderInput | Prisma.SortOrder
+  seasonName?: Prisma.SortOrderInput | Prisma.SortOrder
   seasonId?: Prisma.SortOrderInput | Prisma.SortOrder
   notes?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -293,6 +302,7 @@ export type ParkFeeWhereUniqueInput = Prisma.AtLeast<{
   fee?: Prisma.FloatFilter<"ParkFee"> | number
   currency?: Prisma.StringFilter<"ParkFee"> | string
   childRate?: Prisma.FloatNullableFilter<"ParkFee"> | number | null
+  seasonName?: Prisma.StringNullableFilter<"ParkFee"> | string | null
   seasonId?: Prisma.StringNullableFilter<"ParkFee"> | string | null
   notes?: Prisma.StringNullableFilter<"ParkFee"> | string | null
   createdAt?: Prisma.DateTimeFilter<"ParkFee"> | Date | string
@@ -308,6 +318,7 @@ export type ParkFeeOrderByWithAggregationInput = {
   fee?: Prisma.SortOrder
   currency?: Prisma.SortOrder
   childRate?: Prisma.SortOrderInput | Prisma.SortOrder
+  seasonName?: Prisma.SortOrderInput | Prisma.SortOrder
   seasonId?: Prisma.SortOrderInput | Prisma.SortOrder
   notes?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -329,6 +340,7 @@ export type ParkFeeScalarWhereWithAggregatesInput = {
   fee?: Prisma.FloatWithAggregatesFilter<"ParkFee"> | number
   currency?: Prisma.StringWithAggregatesFilter<"ParkFee"> | string
   childRate?: Prisma.FloatNullableWithAggregatesFilter<"ParkFee"> | number | null
+  seasonName?: Prisma.StringNullableWithAggregatesFilter<"ParkFee"> | string | null
   seasonId?: Prisma.StringNullableWithAggregatesFilter<"ParkFee"> | string | null
   notes?: Prisma.StringNullableWithAggregatesFilter<"ParkFee"> | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"ParkFee"> | Date | string
@@ -341,6 +353,7 @@ export type ParkFeeCreateInput = {
   fee: number
   currency?: string
   childRate?: number | null
+  seasonName?: string | null
   notes?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -355,6 +368,7 @@ export type ParkFeeUncheckedCreateInput = {
   fee: number
   currency?: string
   childRate?: number | null
+  seasonName?: string | null
   seasonId?: string | null
   notes?: string | null
   createdAt?: Date | string
@@ -367,6 +381,7 @@ export type ParkFeeUpdateInput = {
   fee?: Prisma.FloatFieldUpdateOperationsInput | number
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   childRate?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  seasonName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -381,6 +396,7 @@ export type ParkFeeUncheckedUpdateInput = {
   fee?: Prisma.FloatFieldUpdateOperationsInput | number
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   childRate?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  seasonName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   seasonId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -394,6 +410,7 @@ export type ParkFeeCreateManyInput = {
   fee: number
   currency?: string
   childRate?: number | null
+  seasonName?: string | null
   seasonId?: string | null
   notes?: string | null
   createdAt?: Date | string
@@ -406,6 +423,7 @@ export type ParkFeeUpdateManyMutationInput = {
   fee?: Prisma.FloatFieldUpdateOperationsInput | number
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   childRate?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  seasonName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -418,6 +436,7 @@ export type ParkFeeUncheckedUpdateManyInput = {
   fee?: Prisma.FloatFieldUpdateOperationsInput | number
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   childRate?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  seasonName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   seasonId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -441,6 +460,7 @@ export type ParkFeeCountOrderByAggregateInput = {
   fee?: Prisma.SortOrder
   currency?: Prisma.SortOrder
   childRate?: Prisma.SortOrder
+  seasonName?: Prisma.SortOrder
   seasonId?: Prisma.SortOrder
   notes?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -460,6 +480,7 @@ export type ParkFeeMaxOrderByAggregateInput = {
   fee?: Prisma.SortOrder
   currency?: Prisma.SortOrder
   childRate?: Prisma.SortOrder
+  seasonName?: Prisma.SortOrder
   seasonId?: Prisma.SortOrder
   notes?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -473,6 +494,7 @@ export type ParkFeeMinOrderByAggregateInput = {
   fee?: Prisma.SortOrder
   currency?: Prisma.SortOrder
   childRate?: Prisma.SortOrder
+  seasonName?: Prisma.SortOrder
   seasonId?: Prisma.SortOrder
   notes?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -575,6 +597,7 @@ export type ParkFeeCreateWithoutCountyInput = {
   fee: number
   currency?: string
   childRate?: number | null
+  seasonName?: string | null
   notes?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -587,6 +610,7 @@ export type ParkFeeUncheckedCreateWithoutCountyInput = {
   fee: number
   currency?: string
   childRate?: number | null
+  seasonName?: string | null
   seasonId?: string | null
   notes?: string | null
   createdAt?: Date | string
@@ -629,6 +653,7 @@ export type ParkFeeScalarWhereInput = {
   fee?: Prisma.FloatFilter<"ParkFee"> | number
   currency?: Prisma.StringFilter<"ParkFee"> | string
   childRate?: Prisma.FloatNullableFilter<"ParkFee"> | number | null
+  seasonName?: Prisma.StringNullableFilter<"ParkFee"> | string | null
   seasonId?: Prisma.StringNullableFilter<"ParkFee"> | string | null
   notes?: Prisma.StringNullableFilter<"ParkFee"> | string | null
   createdAt?: Prisma.DateTimeFilter<"ParkFee"> | Date | string
@@ -641,6 +666,7 @@ export type ParkFeeCreateWithoutSeasonInput = {
   fee: number
   currency?: string
   childRate?: number | null
+  seasonName?: string | null
   notes?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -654,6 +680,7 @@ export type ParkFeeUncheckedCreateWithoutSeasonInput = {
   fee: number
   currency?: string
   childRate?: number | null
+  seasonName?: string | null
   notes?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -691,6 +718,7 @@ export type ParkFeeCreateManyCountyInput = {
   fee: number
   currency?: string
   childRate?: number | null
+  seasonName?: string | null
   seasonId?: string | null
   notes?: string | null
   createdAt?: Date | string
@@ -703,6 +731,7 @@ export type ParkFeeUpdateWithoutCountyInput = {
   fee?: Prisma.FloatFieldUpdateOperationsInput | number
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   childRate?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  seasonName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -715,6 +744,7 @@ export type ParkFeeUncheckedUpdateWithoutCountyInput = {
   fee?: Prisma.FloatFieldUpdateOperationsInput | number
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   childRate?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  seasonName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   seasonId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -727,6 +757,7 @@ export type ParkFeeUncheckedUpdateManyWithoutCountyInput = {
   fee?: Prisma.FloatFieldUpdateOperationsInput | number
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   childRate?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  seasonName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   seasonId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -740,6 +771,7 @@ export type ParkFeeCreateManySeasonInput = {
   fee: number
   currency?: string
   childRate?: number | null
+  seasonName?: string | null
   notes?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -751,6 +783,7 @@ export type ParkFeeUpdateWithoutSeasonInput = {
   fee?: Prisma.FloatFieldUpdateOperationsInput | number
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   childRate?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  seasonName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -764,6 +797,7 @@ export type ParkFeeUncheckedUpdateWithoutSeasonInput = {
   fee?: Prisma.FloatFieldUpdateOperationsInput | number
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   childRate?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  seasonName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -776,6 +810,7 @@ export type ParkFeeUncheckedUpdateManyWithoutSeasonInput = {
   fee?: Prisma.FloatFieldUpdateOperationsInput | number
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   childRate?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  seasonName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -790,6 +825,7 @@ export type ParkFeeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   fee?: boolean
   currency?: boolean
   childRate?: boolean
+  seasonName?: boolean
   seasonId?: boolean
   notes?: boolean
   createdAt?: boolean
@@ -805,6 +841,7 @@ export type ParkFeeSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exten
   fee?: boolean
   currency?: boolean
   childRate?: boolean
+  seasonName?: boolean
   seasonId?: boolean
   notes?: boolean
   createdAt?: boolean
@@ -820,6 +857,7 @@ export type ParkFeeSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exten
   fee?: boolean
   currency?: boolean
   childRate?: boolean
+  seasonName?: boolean
   seasonId?: boolean
   notes?: boolean
   createdAt?: boolean
@@ -835,13 +873,14 @@ export type ParkFeeSelectScalar = {
   fee?: boolean
   currency?: boolean
   childRate?: boolean
+  seasonName?: boolean
   seasonId?: boolean
   notes?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type ParkFeeOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "countyId" | "name" | "fee" | "currency" | "childRate" | "seasonId" | "notes" | "createdAt" | "updatedAt", ExtArgs["result"]["parkFee"]>
+export type ParkFeeOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "countyId" | "name" | "fee" | "currency" | "childRate" | "seasonName" | "seasonId" | "notes" | "createdAt" | "updatedAt", ExtArgs["result"]["parkFee"]>
 export type ParkFeeInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   county?: boolean | Prisma.SRCountyDefaultArgs<ExtArgs>
   season?: boolean | Prisma.ParkFee$seasonArgs<ExtArgs>
@@ -868,6 +907,7 @@ export type $ParkFeePayload<ExtArgs extends runtime.Types.Extensions.InternalArg
     fee: number
     currency: string
     childRate: number | null
+    seasonName: string | null
     seasonId: string | null
     notes: string | null
     createdAt: Date
@@ -1303,6 +1343,7 @@ export interface ParkFeeFieldRefs {
   readonly fee: Prisma.FieldRef<"ParkFee", 'Float'>
   readonly currency: Prisma.FieldRef<"ParkFee", 'String'>
   readonly childRate: Prisma.FieldRef<"ParkFee", 'Float'>
+  readonly seasonName: Prisma.FieldRef<"ParkFee", 'String'>
   readonly seasonId: Prisma.FieldRef<"ParkFee", 'String'>
   readonly notes: Prisma.FieldRef<"ParkFee", 'String'>
   readonly createdAt: Prisma.FieldRef<"ParkFee", 'DateTime'>
