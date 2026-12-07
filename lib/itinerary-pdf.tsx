@@ -551,11 +551,7 @@ export function ItineraryPDF({ itinerary, costSheet, imagesByDay, counties, hote
           React.createElement(Text, { style: [S.tCellHd, { flex: 1, textAlign: 'right' }] }, 'Per person sharing rate'),
           React.createElement(Text, { style: [S.tCellHd, { flex: 1, textAlign: 'right' }] }, 'Total Cost'),
         ),
-        ...(selectedPaxCostings && selectedPaxCostings.length > 0
-          ? selectedPaxCostings
-          : selectedPaxCosting
-            ? [selectedPaxCosting]
-            : []
+        ...(paxOptions.length > 0 ? paxOptions : selectedPaxCosting ? [selectedPaxCosting] : []
         ).map((opt: any) => {
           const totalCost = opt.pax * (opt.grandtotal || 0);
           return React.createElement(View, { style: S.tRow, key: `cost-opt-${opt.pax}` },
