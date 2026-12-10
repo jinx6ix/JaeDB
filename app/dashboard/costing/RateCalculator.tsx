@@ -527,7 +527,6 @@ export default function RateCalculator({
     setSelectedChildFeeIds([]);
     setModalParkFees([]);
     setRawModalParkFees([]);
-    setModalTransportTotal(row.transportTotal ?? 0);
     setModalExtrasTotal(row.extrasTotal ?? 0);
     setModalHasFlight(row.hasFlight ?? false);
     setModalFlightAdultPP(row.flightAdultPP ?? 0);
@@ -538,7 +537,13 @@ export default function RateCalculator({
     setModalChildAccomTotal(row.childAccomTotal ?? 0);
     setModalSingleRoomRate(row.singleRoomRate ?? 0);
     setModalThirdPersonRate(row.thirdPersonRate ?? 0);
-    setModalVehicleId('');
+    // Transport is driven by the global vehicle selection (the decisive one).
+    // The editor pre-selects the row's vehicle (falling back to the global
+    // selection) and derives the per-day transport cost from it — it cannot be
+    // overwritten per day, so closing the editor can no longer wipe it.
+    const rowVehicleId = (row.vehicleId ?? globalVehicleId) || '';
+    setModalVehicleId(rowVehicleId);
+    setModalTransportTotal(calculateModalTransport(rowVehicleId).costPerDay);
     setModalRateType(row.rateType ?? null);
     setModalHotels([]);
     setModalRoomTypes([]);
@@ -733,16 +738,17 @@ export default function RateCalculator({
 
   function onModalVehicleChange(vehicleId: string) {
     setModalVehicleId(vehicleId);
+    setModalTransportTotal(calculateModalTransport(vehicleId).costPerDay);
   }
 
   /** Calculate transport cost based on vehicle capacity and transport fee from DB.
    * vehiclesNeeded = ceil(totalPax / seats).
    * Both seats and fee per vehicle come ONLY from transport_fees table
-   * (matched by vehicle type + season). No data from vehicles table is used.
+   * (matched by transport fee id). No data from vehicles table is used.
    */
-  function calculateModalTransport(vehicleType: string): { vehiclesNeeded: number; costPerDay: number; vehicleName: string } {
-    const transportFee = transportFees.find((tf) => tf.vehicleType === vehicleType);
-    if (!transportFee) return { vehiclesNeeded: 0, costPerDay: 0, vehicleName: vehicleType };
+  function calculateModalTransport(transportFeeId: string): { vehiclesNeeded: number; costPerDay: number; vehicleName: string } {
+    const transportFee = transportFees.find((tf) => tf.id === transportFeeId);
+    if (!transportFee) return { vehiclesNeeded: 0, costPerDay: 0, vehicleName: transportFeeId };
     const totalPax = numAdults + numChildren;
     const seats = transportFee.sittingCapacity || 1;
     const vehiclesNeeded = Math.ceil(totalPax / seats);
@@ -894,7 +900,9 @@ export default function RateCalculator({
       ? childrenAges.reduce((sum, age) => sum + getChildCost(age, hotel, price), 0)
       : modalChildAccomTotal;
     const transport = calculateModalTransport(modalVehicleId);
-    const finalTransport = modalTransportTotal > 0 ? modalTransportTotal : transport.costPerDay;
+    // Transport is driven by the (global) vehicle selection, never by a
+    // per-day override typed inside the editor.
+    const finalTransport = transport.costPerDay;
 
     updateRow(editingDay, {
       destinationId: modalDestId ?? null,
@@ -1577,8 +1585,15 @@ export default function RateCalculator({
                   const dayDate = startDate ? new Date(new Date(startDate).getTime() + i * 86400000).toISOString().split('T')[0] : undefined;
                   const flightAdultDayTotal = row.hasFlight ? row.flightAdultPP * numAdults : 0;
                   const flightChildDayTotal = row.hasFlight ? row.flightChildPP * numChildren : 0;
-                  const accomGroup = getAccommodationGroupTotal(row);
-                  const dayTotalBase = accomGroup + row.parkFeeAdultTotal + row.parkFeeChildTotal + row.transportTotal + (row.extrasTotal || 0) + getExtraBedCost(row) + flightAdultDayTotal + flightChildDayTotal;
+                  // Per-person-sharing day total: accommodation PPS is already
+                  // per-person — never multiplied or divided by pax. Only the
+                  // group costs (park fees, transport, extras, flights) are
+                  // shared across passengers.
+                  const dayAccomPps = row.rateType === 'single' ? (row.singleRoomRate || 0) : (row.adultAccomTotal || 0);
+                  const dayShare = numPax > 0
+                    ? (row.parkFeeAdultTotal + row.parkFeeChildTotal + row.transportTotal + (row.extrasTotal || 0) + getExtraBedCost(row) + flightAdultDayTotal + flightChildDayTotal) / numPax
+                    : 0;
+                  const dayTotalPerPax = dayAccomPps + dayShare;
                   const hotelObj = localHotels.find((h) => String(h.id) === row.hotelId);
                   const destObj = localDests.find((d) => d.id === row.destinationId);
                   return (
@@ -1626,7 +1641,7 @@ export default function RateCalculator({
                           <td className="px-2 py-2 text-center">{currency} {fmt2(flightChildDayTotal)}</td>
                         </>
                       )}
-                      <td className="px-2 py-2 text-right"><p className="font-mono font-bold text-gray-800">{currency} {fmt2(dayTotalBase)}</p><p className="text-gray-400 text-xs">{numPax > 0 ? fmt2(dayTotalBase / numPax) : '0'}/pax</p></td>
+                      <td className="px-2 py-2 text-right"><p className="font-mono font-bold text-gray-800">{currency} {fmt2(dayTotalPerPax)}</p><p className="text-gray-400 text-xs">per person sharing</p></td>
                       <td className="px-2 py-2 text-center"><button onClick={(e) => { e.stopPropagation(); openDayEditor(i); }} className="text-xs text-orange-600 hover:underline px-2">✎</button></td>
                     </tr>
                   );
@@ -2007,14 +2022,9 @@ export default function RateCalculator({
                     </div>
                   )}
                   <div className="mt-2">
-                    <label className="label text-xs block mb-1">Transport Total (override)</label>
-                    <input
-                      type="number" min={0} step="0.01"
-                      value={modalTransportTotal}
-                      onChange={e => setModalTransportTotal(Number(e.target.value))}
-                      className="input w-full font-mono text-sm" placeholder="0"
-                    />
-                    <p className="text-xs text-gray-400 mt-1">Leave 0 to use vehicle-calculated cost.</p>
+                    <p className="text-xs text-gray-500 mb-1">
+                      Transport per day is fixed by the global vehicle selection — not overridable per day.
+                    </p>
                   </div>
                 </div>
 
