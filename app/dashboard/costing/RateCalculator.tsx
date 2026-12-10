@@ -32,6 +32,10 @@ interface DayRow {
   thirdPersonRate: number;
   parkFeeAdultTotal: number;
   parkFeeChildTotal: number;
+  /** Selected adult park-fee IDs for this day (persisted so close/reopen keeps the selection). */
+  adultFeeIds: string[];
+  /** Selected child park-fee IDs for this day (persisted so close/reopen keeps the selection). */
+  childFeeIds: string[];
   /** Per-day daily extras (spreadsheet "Extras" column) — added directly to base PPS. */
   extrasTotal: number;
   transportTotal: number;
@@ -75,6 +79,8 @@ function emptyRow(): DayRow {
     thirdPersonRate: 0,
     parkFeeAdultTotal: 0,
     parkFeeChildTotal: 0,
+    adultFeeIds: [],
+    childFeeIds: [],
     extrasTotal: 0,
     transportTotal: 0,
     vehicleId: null,
@@ -564,6 +570,17 @@ export default function RateCalculator({
       setModalHotels(localHotels.filter((h) => h.county.id === row.destinationId));
       await loadParkFeesForDestination(row.destinationId, dateStr ?? null, i);
     }
+
+    // Restore the park-fee selection that was saved with this row so closing
+    // and reopening the day editor shows what the user already picked. Falls
+    // back to applyParkFeeFilter's total-matching for rows saved before this
+    // field existed (adultFeeIds empty).
+    if (row.adultFeeIds && row.adultFeeIds.length > 0) {
+      setSelectedAdultFeeIds(row.adultFeeIds);
+    }
+    if (row.childFeeIds && row.childFeeIds.length > 0) {
+      setSelectedChildFeeIds(row.childFeeIds);
+    }
   }
 
   function closeDayEditor() {
@@ -823,20 +840,27 @@ export default function RateCalculator({
       }))
     );
     // Auto-select fees matching the row's current totals (when re-editing).
+    // Skip when the row already has a stored fee selection (adultFeeIds /
+    // childFeeIds) — that takes precedence so closing and reopening the day
+    // editor keeps what the user picked instead of being overwritten here.
     const idx = dayIndex ?? editingDay;
     if (idx != null) {
       const row = dayRows[idx];
-      const adultFee = applicable.find(
-        (f: any) => row?.parkFeeAdultTotal > 0 && Number(f.fee) === row.parkFeeAdultTotal
-      );
-      const childFee = applicable.find(
-        (f: any) =>
-          row?.parkFeeChildTotal > 0 &&
-          f.childRate != null &&
-          Number(f.childRate) === row.parkFeeChildTotal
-      );
-      setSelectedAdultFeeIds(adultFee ? [adultFee.id] : []);
-      setSelectedChildFeeIds(childFee ? [childFee.id] : []);
+      const hasStoredSelection =
+        row?.adultFeeIds?.length > 0 || row?.childFeeIds?.length > 0;
+      if (!hasStoredSelection) {
+        const adultFee = applicable.find(
+          (f: any) => row?.parkFeeAdultTotal > 0 && Number(f.fee) === row.parkFeeAdultTotal
+        );
+        const childFee = applicable.find(
+          (f: any) =>
+            row?.parkFeeChildTotal > 0 &&
+            f.childRate != null &&
+            Number(f.childRate) === row.parkFeeChildTotal
+        );
+        setSelectedAdultFeeIds(adultFee ? [adultFee.id] : []);
+        setSelectedChildFeeIds(childFee ? [childFee.id] : []);
+      }
     }
   }
 
@@ -917,6 +941,8 @@ export default function RateCalculator({
       selectedRateId: price?.id ?? null,
       parkFeeAdultTotal: modalParkFeeAdult,
       parkFeeChildTotal: modalParkFeeChild,
+      adultFeeIds: selectedAdultFeeIds,
+      childFeeIds: selectedChildFeeIds,
       transportTotal: finalTransport,
       extraBeds: modalExtraBeds,
       extrasTotal: modalExtrasTotal,
@@ -1585,15 +1611,13 @@ export default function RateCalculator({
                   const dayDate = startDate ? new Date(new Date(startDate).getTime() + i * 86400000).toISOString().split('T')[0] : undefined;
                   const flightAdultDayTotal = row.hasFlight ? row.flightAdultPP * numAdults : 0;
                   const flightChildDayTotal = row.hasFlight ? row.flightChildPP * numChildren : 0;
-                  // Per-person-sharing day total: accommodation PPS is already
-                  // per-person — never multiplied or divided by pax. Only the
-                  // group costs (park fees, transport, extras, flights) are
-                  // shared across passengers.
+                  // Park fees are already per-person — do NOT divide by pax.
+                  // Only group costs (transport, extras, extra beds, flights) are shared across passengers.
                   const dayAccomPps = row.rateType === 'single' ? (row.singleRoomRate || 0) : (row.adultAccomTotal || 0);
                   const dayShare = numPax > 0
-                    ? (row.parkFeeAdultTotal + row.parkFeeChildTotal + row.transportTotal + (row.extrasTotal || 0) + getExtraBedCost(row) + flightAdultDayTotal + flightChildDayTotal) / numPax
+                    ? (row.transportTotal + (row.extrasTotal || 0) + getExtraBedCost(row) + flightAdultDayTotal + flightChildDayTotal) / numPax
                     : 0;
-                  const dayTotalPerPax = dayAccomPps + dayShare;
+                  const dayTotalPerPax = dayAccomPps + row.parkFeeAdultTotal + row.parkFeeChildTotal + dayShare;
                   const hotelObj = localHotels.find((h) => String(h.id) === row.hotelId);
                   const destObj = localDests.find((d) => d.id === row.destinationId);
                   return (
