@@ -139,7 +139,7 @@ function CostSheetPDF({ cs }: { cs: any }) {
   const subtotal = accommodationPpsTotal + parkGroupTotal + transportPerPax + dailyExtrasTotal + extrasTotal + srsTotal;
   const markupAmount = subtotal * (markupPercent / 100);
   const grandTotal = subtotal + markupAmount;
-  const perAdultCost = grandTotal;
+  const perAdultCost = subtotal;
   const perChildCost = perAdultCost * 0.5;
 
   const monthName = new Date(cs.createdAt).toLocaleDateString('en-KE', { month: 'long' });

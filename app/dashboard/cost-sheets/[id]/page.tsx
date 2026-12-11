@@ -429,9 +429,8 @@ export default function CostSheetDetailPage() {
   const calcMarkup = calcSubtotal * (editable.markupPercent / 100);
   const calcGrandTotal = calcSubtotal + calcMarkup;
 
-  // Selected pax for Costing by Pax — defaults to actual booking pax
-  const selectedPaxOption = perPaxCosting.find((o) => o.pax === numPax);
-  const selectedGrandTotal = selectedPaxOption ? selectedPaxOption.grandtotal : calcGrandTotal;
+  // Grand Total = Subtotal + Markup, consistent with the Subtotal/Markup breakdown above.
+  const selectedGrandTotal = calcGrandTotal;
   // Agent creation popup (used in editing flow)
   const AgentCreatePopup = () => (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
