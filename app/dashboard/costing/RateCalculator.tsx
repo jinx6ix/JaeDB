@@ -1162,6 +1162,12 @@ export default function RateCalculator({
   const extrasGroupTotal = dayRows.reduce((s, r) => s + (r.extrasTotal || 0), 0);
   const flightAndExtrasGroupTotal = flightGroupTotal + extrasGroupTotal;
 
+  // Group-level fixed costs entered as sheet-wide totals (not per person).
+  const fixedFeesTotal = (fileHandling || 0) + (ecoBottle || 0) + (evacInsurance || 0);
+  const transfersTotal = (arrivalTransfer ? arrivalTotal || 0 : 0) + (departureTransfer ? departureTotal || 0 : 0);
+  const maasaiTotal = maasaiVillage ? maasaiCostTotal || 0 : 0;
+  const fixedGroupExtrasTotal = fixedFeesTotal + transfersTotal + maasaiTotal;
+
   // ── Pure per-person PPS calculation (spreadsheet methodology) ──
   // Accommodation PPS is already per-person — do NOT multiply or divide by passenger count.
   const accommodationPpsTotal = dayRows.reduce((s, r) => s + (r.adultAccomTotal || 0), 0);
@@ -1226,9 +1232,11 @@ export default function RateCalculator({
     const extrasJson = JSON.stringify(extraItems.filter(e => e.cost > 0));
     // New spreadsheet methodology:
     // Base PPS = Accommodation PPS + Park Fees + (Group Transport / Pax) + Daily Extras + Additional Extras + SRS
+    //            + Fixed fees (file handling, eco bottle, evacuation insurance)
+    //            + Transfers (arrival / departure) + Maasai Village
     // Accommodation PPS is already per-person — never multiplied/divided by passenger count.
     const transportPerPax = numPax > 0 ? transportGroupTotal / numPax : 0;
-    const subtotal = accommodationPpsTotal + parkGroupTotal + transportPerPax + dailyExtrasTotal + extrasGroupTotal + srsTotal;
+    const subtotal = accommodationPpsTotal + parkGroupTotal + transportPerPax + dailyExtrasTotal + extrasGroupTotal + srsTotal + fixedGroupExtrasTotal;
     const markupAmount = subtotal * (globalMarkup / 100);
     const grandTotal = subtotal + markupAmount;
     const adultUnits = numAdults + numChildren * 0.5;
@@ -2195,6 +2203,9 @@ export default function RateCalculator({
             <div><span className="text-gray-500">Daily extras total:</span> {currency} {fmt2(dailyExtrasTotal)}</div>
             <div><span className="text-gray-500">Additional extras total:</span> {currency} {fmt2(extrasGroupTotal)}</div>
             <div><span className="text-gray-500">SRS total:</span> {currency} {fmt2(srsTotal)}</div>
+            <div><span className="text-gray-500">Fixed fees (file handling / eco bottle / evac):</span> {currency} {fmt2(fixedFeesTotal)}</div>
+            <div><span className="text-gray-500">Transfers (arrival / departure):</span> {currency} {fmt2(transfersTotal)}</div>
+            <div><span className="text-gray-500">Maasai Village:</span> {currency} {fmt2(maasaiTotal)}</div>
           </div>
           <div className="px-4 py-2 bg-orange-50 border-t border-orange-100 font-semibold text-gray-700">Option Tables – Per Person Sharing (P.P.S)</div>
           <div className="overflow-x-auto">
