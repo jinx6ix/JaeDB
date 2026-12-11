@@ -39,6 +39,8 @@ interface DayRow {
   /** Per-day daily extras (spreadsheet "Extras" column) — added directly to base PPS. */
   extrasTotal: number;
   transportTotal: number;
+  /** Manually overridden transport per day for this row (null -> derived from vehicle). */
+  transportOverride: number | null;
   vehicleId: string|null;
   rateType: 'single' | 'pps' | 'mixed' | null;
   hasFlight: boolean;
@@ -83,6 +85,7 @@ function emptyRow(): DayRow {
     childFeeIds: [],
     extrasTotal: 0,
     transportTotal: 0,
+    transportOverride: null,
     vehicleId: null,
     rateType: null,
     hasFlight: false,
@@ -205,6 +208,7 @@ export default function RateCalculator({
   );
   const [modalTransportTotal, setModalTransportTotal] = useState(0);
   const [modalExtrasTotal, setModalExtrasTotal] = useState(0);
+  const [modalTransportOverride, setModalTransportOverride] = useState<number | null>(null);
   const [modalHasFlight, setModalHasFlight] = useState(false);
   const [modalFlightAdultPP, setModalFlightAdultPP] = useState(0);
   const [modalFlightChildPP, setModalFlightChildPP] = useState(0);
@@ -427,6 +431,7 @@ export default function RateCalculator({
         parkFeeAdultTotal: row.parkFeeAdultTotal ?? 0,
         parkFeeChildTotal: row.parkFeeChildTotal ?? 0,
         transportTotal: row.transportTotal ?? 0,
+        transportOverride: row.transportOverride ?? null,
         extrasTotal: row.extrasTotal ?? 0,
         hasFlight: !!row.hasFlight,
         flightAdultPP: row.flightAdultPP ?? 0,
@@ -545,11 +550,13 @@ export default function RateCalculator({
     setModalThirdPersonRate(row.thirdPersonRate ?? 0);
     // Transport is driven by the global vehicle selection (the decisive one).
     // The editor pre-selects the row's vehicle (falling back to the global
-    // selection) and derives the per-day transport cost from it — it cannot be
-    // overwritten per day, so closing the editor can no longer wipe it.
+    // selection) and derives the per-day transport cost from it. A manual
+    // per-day override can be typed in Step 8 and wins over the calculated
+    // value when saving.
     const rowVehicleId = (row.vehicleId ?? globalVehicleId) || '';
     setModalVehicleId(rowVehicleId);
     setModalTransportTotal(calculateModalTransport(rowVehicleId).costPerDay);
+    setModalTransportOverride(row.transportOverride ?? null);
     setModalRateType(row.rateType ?? null);
     setModalHotels([]);
     setModalRoomTypes([]);
@@ -595,6 +602,7 @@ export default function RateCalculator({
     setModalParkFees([]);
     setRawModalParkFees([]);
     setModalTransportTotal(0);
+    setModalTransportOverride(null);
     setModalExtrasTotal(0);
     setModalHasFlight(false);
     setModalFlightAdultPP(0);
@@ -923,27 +931,40 @@ export default function RateCalculator({
     const childTotal = numChildren > 0 && childrenAges.length > 0
       ? childrenAges.reduce((sum, age) => sum + getChildCost(age, hotel, price), 0)
       : modalChildAccomTotal;
-    const transport = calculateModalTransport(modalVehicleId);
-    // Transport is driven by the (global) vehicle selection, never by a
-    // per-day override typed inside the editor.
-    const finalTransport = transport.costPerDay;
+    const calculatedTransport = calculateModalTransport(modalVehicleId);
+    // A manually typed per-day override wins over the calculated cost; when
+    // empty the value derived from the selected vehicle is used.
+    const finalTransport =
+      modalTransportOverride != null && !isNaN(modalTransportOverride)
+        ? Number(modalTransportOverride)
+        : calculatedTransport.costPerDay;
+    const hasHotel = !!modalHotelId;
 
     updateRow(editingDay, {
       destinationId: modalDestId ?? null,
       hotelId: modalHotelId || '',
       hotelName: hotel?.name || '',
-      adultAccomTotal: modalAdultAccomTotal > 0 ? modalAdultAccomTotal : (numAdults > 0 ? accomTotal / numAdults : 0),
-      childAccomTotal: childTotal,
-      singleRoomRate: numAdults === 1 && price ? price.singleRoomRate || 0 : modalSingleRoomRate,
-      thirdPersonRate: modalThirdPersonRate,
-      isTriple: modalIsTriple,
-      tripleRate: modalTripleRate,
-      selectedRateId: price?.id ?? null,
+      // A day may be saved without accommodation (e.g. first/last day with
+      // only park fees or transport) — accommodation fields are zeroed out.
+      adultAccomTotal: hasHotel
+        ? modalAdultAccomTotal > 0
+          ? modalAdultAccomTotal
+          : numAdults > 0
+            ? accomTotal / numAdults
+            : 0
+        : 0,
+      childAccomTotal: hasHotel ? childTotal : 0,
+      singleRoomRate: hasHotel && numAdults === 1 && price ? price.singleRoomRate || 0 : 0,
+      thirdPersonRate: hasHotel ? modalThirdPersonRate : 0,
+      isTriple: hasHotel && modalIsTriple,
+      tripleRate: hasHotel ? modalTripleRate : 0,
+      selectedRateId: hasHotel ? (price?.id ?? null) : null,
       parkFeeAdultTotal: modalParkFeeAdult,
       parkFeeChildTotal: modalParkFeeChild,
       adultFeeIds: selectedAdultFeeIds,
       childFeeIds: selectedChildFeeIds,
       transportTotal: finalTransport,
+      transportOverride: modalTransportOverride ?? null,
       extraBeds: modalExtraBeds,
       extrasTotal: modalExtrasTotal,
       hasFlight: modalHasFlight,
@@ -1191,6 +1212,7 @@ export default function RateCalculator({
       parkFeeAdultTotal: r.parkFeeAdultTotal,
       parkFeeChildTotal: r.parkFeeChildTotal,
       transportTotal: r.transportTotal,
+      transportOverride: r.transportOverride ?? null,
       extrasTotal: r.extrasTotal,
       hasFlight: r.hasFlight,
       flightAdultPP: r.flightAdultPP,
@@ -2046,9 +2068,25 @@ export default function RateCalculator({
                     </div>
                   )}
                   <div className="mt-2">
-                    <p className="text-xs text-gray-500 mb-1">
-                      Transport per day is fixed by the global vehicle selection — not overridable per day.
-                    </p>
+                    <label className="label text-xs block mb-1">Override transport per day (optional)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      value={modalTransportOverride ?? ''}
+                      onChange={e =>
+                        setModalTransportOverride(
+                          e.target.value === '' ? null : Number(e.target.value)
+                        )
+                      }
+                      className="input w-full font-mono text-sm"
+                      placeholder={currency}
+                    />
+                    {modalTransportOverride != null && (
+                      <p className="text-xs text-gray-500 mt-1">
+                        Override active for this day — calculated value ignored.
+                      </p>
+                    )}
                   </div>
                 </div>
 
@@ -2104,7 +2142,7 @@ export default function RateCalculator({
 
               <div className="flex gap-3 justify-end pt-4 border-t border-gray-100">
                 <button type="button" onClick={closeDayEditor} className="btn-secondary text-sm px-4">Cancel</button>
-                <button type="button" onClick={onModalSave} disabled={!modalHotelId} className="btn-primary text-sm px-4">
+                <button type="button" onClick={onModalSave} disabled={modalLoading} className="btn-primary text-sm px-4">
                   {modalLoading ? 'Saving…' : 'Save Day'}
                 </button>
               </div>
