@@ -87,34 +87,35 @@ function getPaxChoices(numPax: number): number[] {
   return choices;
 }
 
-// Compute per-pax "each person" grand totals using the verified spreadsheet
-// methodology: accommodation PPS summed directly (never divided by pax),
-// park fees (group expense), transport group expense divided by pax,
-// per-day extras + fixed extras, SRS (single adult only), then markup.
-// Mirrors calculateCostingFromSheet in the itinerary edit page.
-function computePerPaxCosting(editable: any, numPax?: number): { pax: number; grandtotal: number }[] {
-  const dayRows = editable.dayRows || [];
-  const extras = editable.extras || [];
-
+// Compute subtotal (and its components) for a given pax count using the same
+// methodology as the Subtotal / Markup breakdown: accommodation group ÷ pax,
+// park fees (group), transport ÷ pax, extras (fixed + per-day), flights (group).
+function computeSubtotalForPax(editable: any, dayRows: any[], extras: any[], pax: number) {
   const numAdults = Number(editable.numAdults) || 1;
   const numChildren = Number(editable.numChildren) || 0;
-  const totalPax = numPax ?? (numAdults + numChildren);
-  const markupPercent = Number(editable.markupPercent) || 10;
 
-  // Accommodation PPS is per-person — sum directly, never divide by pax.
-  const accommodationPpsTotal = dayRows.reduce((sum: number, row: any) => sum + (Number(row.adultAccomTotal) || 0), 0);
-  const dailyExtrasTotal = dayRows.reduce((sum: number, row: any) => sum + (Number(row.extrasTotal) || 0), 0);
-
-  // SRS handled separately: only when a single adult travels with a single-room rate.
-  const srsTotal = numAdults === 1
-    ? dayRows.reduce((sum: number, row: any) => sum + (Number(row.singleRoomRate) || 0), 0)
-    : 0;
-
+  let accomPerPersonSum = 0;
   let parkGroupTotal = 0;
   let transportGroupTotal = 0;
+  let flightGroupTotal = 0;
   dayRows.forEach((row: any) => {
-    parkGroupTotal += Number(row.parkFeeAdultTotal || 0) + Number(row.parkFeeChildTotal || 0);
-    transportGroupTotal += Number(row.transportTotal || 0);
+    const adultPP = row.adultAccomTotal || 0;
+    const childPP = row.childAccomTotal || 0;
+    const singleRate = row.singleRoomRate || 0;
+    let accomGroup = 0;
+    if (numAdults === 1 && singleRate > 0) {
+      accomGroup = singleRate;
+    } else if (numAdults > 1 && singleRate > 0) {
+      accomGroup = adultPP * (numAdults - 1) + singleRate;
+    } else {
+      accomGroup = adultPP * numAdults + childPP * numChildren;
+    }
+    accomPerPersonSum += accomGroup / pax;
+    parkGroupTotal += (row.parkFeeAdultTotal || 0) + (row.parkFeeChildTotal || 0);
+    transportGroupTotal += row.transportTotal || 0;
+    if (row.hasFlight) {
+      flightGroupTotal += (row.flightAdultPP || 0) * numAdults + (row.flightChildPP || 0) * numChildren;
+    }
   });
 
   let extrasTotal =
@@ -126,10 +127,23 @@ function computePerPaxCosting(editable: any, numPax?: number): { pax: number; gr
     (editable.maasaiVillage ? (Number(editable.maasaiCost) || 0) : 0);
   extras.forEach((e: any) => { extrasTotal += Number(e.cost || 0); });
 
+  const transportPerPax = pax > 0 ? transportGroupTotal / pax : 0;
+  const subtotal = accomPerPersonSum + parkGroupTotal + transportPerPax + extrasTotal + flightGroupTotal;
+  return { subtotal, accomPerPersonSum, parkGroupTotal, transportGroupTotal, flightGroupTotal, extrasTotal, transportPerPax };
+}
+
+// Compute per-pax "each person" grand totals. Each option = Subtotal(pax) + Markup(pax).
+function computePerPaxCosting(editable: any, numPax?: number): { pax: number; grandtotal: number }[] {
+  const dayRows = editable.dayRows || [];
+  const extras = editable.extras || [];
+  const numAdults = Number(editable.numAdults) || 1;
+  const numChildren = Number(editable.numChildren) || 0;
+  const totalPax = numPax ?? (numAdults + numChildren);
+  const markupPercent = Number(editable.markupPercent) || 10;
+
   const paxChoices = getPaxChoices(totalPax);
   return paxChoices.map((pax) => {
-    const transportPerPax = pax > 0 ? transportGroupTotal / pax : 0;
-    const subtotal = accommodationPpsTotal + parkGroupTotal + transportPerPax + dailyExtrasTotal + extrasTotal + srsTotal;
+    const { subtotal } = computeSubtotalForPax(editable, dayRows, extras, pax);
     const markupAmount = subtotal * (markupPercent / 100);
     const grandtotal = subtotal + markupAmount;
     return { pax, grandtotal };
@@ -396,36 +410,15 @@ export default function CostSheetDetailPage() {
   const numPax = editable.numAdults + editable.numChildren;
   const adultUnits = editable.numAdults + editable.numChildren * 0.5;
 
-  let accomPerPersonSum = 0;
-  let parkGroupTotal = 0;
-  let transportGroupTotal = 0;
-  let flightGroupTotal = 0;
-  editable.dayRows.forEach(row => {
-    const adultPP = row.adultAccomTotal || 0;
-    const childPP = row.childAccomTotal || 0;
-    const singleRate = row.singleRoomRate || 0;
-    let accomGroup = 0;
-    if (editable.numAdults === 1 && singleRate > 0) {
-      accomGroup = singleRate;
-    } else if (editable.numAdults > 1 && singleRate > 0) {
-      accomGroup = adultPP * (editable.numAdults - 1) + singleRate;
-    } else {
-      accomGroup = adultPP * editable.numAdults + childPP * editable.numChildren;
-    }
-    accomPerPersonSum += accomGroup / numPax;
-    parkGroupTotal += (row.parkFeeAdultTotal || 0) + (row.parkFeeChildTotal || 0);
-    transportGroupTotal += row.transportTotal || 0;
-    if (row.hasFlight) {
-      flightGroupTotal += (row.flightAdultPP || 0) * editable.numAdults + (row.flightChildPP || 0) * editable.numChildren;
-    }
-  });
-
-  let extrasTotal = editable.fileHandlingFee + editable.ecoBottle + editable.evacInsurance +
-    editable.arrivalTransfer + editable.departureTransfer + (editable.maasaiVillage ? editable.maasaiCost : 0);
-  editable.extras.forEach(e => extrasTotal += e.cost || 0);
-
-  const transportPerPax = numPax > 0 ? transportGroupTotal / numPax : 0;
-  const calcSubtotal = accomPerPersonSum + parkGroupTotal + transportPerPax + extrasTotal + flightGroupTotal;
+  const {
+    subtotal: calcSubtotal,
+    accomPerPersonSum,
+    parkGroupTotal,
+    transportGroupTotal,
+    flightGroupTotal,
+    extrasTotal,
+    transportPerPax,
+  } = computeSubtotalForPax(editable, editable.dayRows, editable.extras, numPax);
   const calcMarkup = calcSubtotal * (editable.markupPercent / 100);
   const calcGrandTotal = calcSubtotal + calcMarkup;
 
