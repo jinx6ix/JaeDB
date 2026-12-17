@@ -1202,11 +1202,12 @@ const [modalSrs, setModalSrs] = useState(0);
   const optionResults = calculateSafariRates(pdfComponents, options.map((opt) => ({
     pax: opt.pax,
     markupPercent: opt.markup,
-  }))).map((r) => ({
+  }))).map((r, i) => ({
     ...r,
     perPersonBase: r.basePps,
     markedUp: r.finalRate,
     profit: r.markupAmount,
+    flightsPerPerson: options[i]?.pax > 0 ? flightGroupTotal / options[i].pax : 0,
   }));
 
   const selectedTour = tours.find((t) => t.id === tourId);
@@ -2241,6 +2242,7 @@ const [modalSrs, setModalSrs] = useState(0);
             <div><span className="text-gray-500">Fixed fees (file handling / eco bottle / evac):</span> {currency} {fmt2(fixedFeesTotal)}</div>
             <div><span className="text-gray-500">Transfers (arrival / departure):</span> {currency} {fmt2(transfersTotal)}</div>
             <div><span className="text-gray-500">Maasai Village:</span> {currency} {fmt2(maasaiTotal)}</div>
+            <div><span className="text-gray-500">Flights (group total):</span> {currency} {fmt2(flightGroupTotal)}</div>
           </div>
           <div className="px-4 py-2 bg-orange-50 border-t border-orange-100 font-semibold text-gray-700">Option Tables – Per Person Sharing (P.P.S)</div>
           <div className="overflow-x-auto">
@@ -2248,7 +2250,7 @@ const [modalSrs, setModalSrs] = useState(0);
               <div className="p-4 text-center text-gray-400 text-sm">Enter at least 1 adult or child to see pricing options.</div>
             ) : (
               <table className="w-full text-sm">
-                <thead className="bg-gray-50"><tr><th className="p-2 text-left">Pax</th><th className="p-2 text-left">Markup %</th><th className="p-2 text-left">Accommodation PPS</th><th className="p-2 text-left">Park Fees</th><th className="p-2 text-left">Transport / pax</th><th className="p-2 text-left">Daily + Addl Extras</th><th className="p-2 text-left">SRS</th><th className="p-2 text-left">Base PPS</th><th className="p-2 text-left">Markup Amt</th><th className="p-2 text-left">Final Rate</th></tr></thead>
+                <thead className="bg-gray-50"><tr><th className="p-2 text-left">Pax</th><th className="p-2 text-left">Markup %</th><th className="p-2 text-left">Accommodation PPS</th><th className="p-2 text-left">Park Fees</th><th className="p-2 text-left">Transport / pax</th><th className="p-2 text-left">Flights / pax</th><th className="p-2 text-left">Daily + Addl Extras</th><th className="p-2 text-left">SRS</th><th className="p-2 text-left">Base PPS</th><th className="p-2 text-left">Markup Amt</th><th className="p-2 text-left">Final Rate</th></tr></thead>
                 <tbody>
                   {optionResults.map((opt, idx) => (
                     <tr key={opt.pax} className="border-b">
@@ -2270,6 +2272,7 @@ const [modalSrs, setModalSrs] = useState(0);
                       <td className="p-2 font-mono">{currency} {fmt2(opt.accommodationPpsTotal)}</td>
                       <td className="p-2 font-mono">{currency} {fmt2(opt.parkFeesTotal)}</td>
                       <td className="p-2 font-mono">{currency} {fmt2(opt.transportPerPerson)}</td>
+                      <td className="p-2 font-mono">{currency} {fmt2(opt.flightsPerPerson)}</td>
                       <td className="p-2 font-mono">{currency} {fmt2(opt.dailyExtrasTotal + opt.additionalExtrasTotal)}</td>
                       <td className="p-2 font-mono">{currency} {fmt2(opt.srsTotal)}</td>
                       <td className="p-2 font-mono">{currency} {fmt2(opt.perPersonBase)}</td>
