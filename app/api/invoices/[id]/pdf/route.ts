@@ -137,7 +137,8 @@ function getStatusStyle(status: string) {
 
 function InvoicePDF({ invoice }: { invoice: any }) {
   const lineItems = parseLineItems(invoice.lineItems);
-  const balanceDue = (invoice.totalAmount || 0) - (invoice.amountPaid || 0);
+  const balanceDue = (invoice.totalAmount || 0) - (invoice.depositReceived || 0);
+  const depositReceived = invoice.depositReceived || 0;
   const isOverdue = invoice.status !== 'PAID' && invoice.status !== 'CANCELLED' && invoice.status !== 'NONE' && new Date(invoice.dueDate) < new Date();
   const statusStyle = getStatusStyle(invoice.status);
   // When status === 'NONE', no badge is rendered (the invoice becomes a pure financial document).
@@ -287,6 +288,12 @@ function InvoicePDF({ invoice }: { invoice: any }) {
         ? React.createElement(View, { key: 'bd', style: S.perCostItem },
             React.createElement(Text, { style: S.perCostLabel }, 'Balance Due'),
             React.createElement(Text, { style: { ...S.perCostValue, color: isOverdue ? '#dc2626' : '#d97706' } }, `${currency} ${fmt2(Math.max(0, balanceDue))}`),
+          )
+        : null,
+      depositReceived > 0
+        ? React.createElement(View, { key: 'dr', style: S.perCostItem },
+            React.createElement(Text, { style: S.perCostLabel }, 'Deposit Received'),
+            React.createElement(Text, { style: S.perCostValue }, `${currency} ${fmt2(depositReceived)}`),
           )
         : null,
     ),
