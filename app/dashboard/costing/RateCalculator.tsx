@@ -29,6 +29,7 @@ interface DayRow {
   adultAccomTotal: number;
   childAccomTotal: number;
   singleRoomRate: number;
+  srs: number;
   thirdPersonRate: number;
   parkFeeAdultTotal: number;
   parkFeeChildTotal: number;
@@ -78,6 +79,7 @@ function emptyRow(): DayRow {
     adultAccomTotal: 0,
     childAccomTotal: 0,
     singleRoomRate: 0,
+    srs: 0,
     thirdPersonRate: 0,
     parkFeeAdultTotal: 0,
     parkFeeChildTotal: 0,
@@ -217,6 +219,7 @@ export default function RateCalculator({
   const [modalAdultAccomTotal, setModalAdultAccomTotal] = useState(0);
   const [modalChildAccomTotal, setModalChildAccomTotal] = useState(0);
   const [modalSingleRoomRate, setModalSingleRoomRate] = useState(0);
+const [modalSrs, setModalSrs] = useState(0);
   const [modalThirdPersonRate, setModalThirdPersonRate] = useState(0);
   const [modalHotels, setModalHotels] = useState<Hotel[]>([]);
   const [modalRoomTypes, setModalRoomTypes] = useState<{ id: string; roomTypeId: number; name: string; maxOccupancy: number; ratePerPersonSharing: number|null|undefined; singleRoomRate: number|null|undefined; childRate: number|null|undefined; thirdAdultRate: number|null|undefined }[]>([]);
@@ -547,6 +550,7 @@ export default function RateCalculator({
     setModalAdultAccomTotal(row.adultAccomTotal ?? 0);
     setModalChildAccomTotal(row.childAccomTotal ?? 0);
     setModalSingleRoomRate(row.singleRoomRate ?? 0);
+    setModalSrs(row.srs ?? 0);
     setModalThirdPersonRate(row.thirdPersonRate ?? 0);
     // Transport is driven by the global vehicle selection (the decisive one).
     // The editor pre-selects the row's vehicle (falling back to the global
@@ -612,6 +616,7 @@ export default function RateCalculator({
     setModalAdultAccomTotal(0);
     setModalChildAccomTotal(0);
     setModalSingleRoomRate(0);
+    setModalSrs(0);
     setModalThirdPersonRate(0);
     setModalHotels([]);
     setModalRoomTypes([]);
@@ -731,6 +736,7 @@ export default function RateCalculator({
     // Determine default rate type based on number of persons:
     // 1 person → single only; even number → pps only; odd > 1 → mixed (user selects)
     const numPersons = numAdults + numChildren;
+    let justSetMixed = false;
     if (numPersons === 1) {
       setModalRateType('single');
       setModalAdultAccomTotal(0);
@@ -740,6 +746,7 @@ export default function RateCalculator({
       setModalThirdPersonRate(0);
     } else if (numPersons > 0) {
       setModalRateType('mixed');
+      justSetMixed = true;
     } else {
       setModalRateType(null);
     }
@@ -758,6 +765,12 @@ export default function RateCalculator({
       setModalChildAccomTotal(0);
       setModalThirdPersonRate(0);
       setModalIsTriple(false);
+    }
+    // When mixed is chosen, start with cleared entries so the user can type fresh values.
+    if (justSetMixed) {
+      setModalSingleRoomRate(0);
+      setModalAdultAccomTotal(0);
+      setModalThirdPersonRate(0);
     }
   }
 
@@ -955,6 +968,7 @@ export default function RateCalculator({
         : 0,
       childAccomTotal: hasHotel ? childTotal : 0,
       singleRoomRate: hasHotel && numAdults === 1 && price ? price.singleRoomRate || 0 : 0,
+      srs: modalSrs,
       thirdPersonRate: hasHotel ? modalThirdPersonRate : 0,
       isTriple: hasHotel && modalIsTriple,
       tripleRate: hasHotel ? modalTripleRate : 0,
@@ -1173,9 +1187,7 @@ export default function RateCalculator({
   const accommodationPpsTotal = dayRows.reduce((s, r) => s + (r.adultAccomTotal || 0), 0);
 
   // SRS handled separately — only applies when a single adult travels and books a single room.
-  const srsTotal = numAdults === 1
-    ? dayRows.reduce((s, r) => s + (r.singleRoomRate > 0 ? r.singleRoomRate : 0), 0)
-    : 0;
+  const srsTotal = dayRows.reduce((s, r) => s + (r.srs || 0), 0);
 
   const pdfComponents = {
     accommodationPpsTotal,
@@ -1214,6 +1226,7 @@ export default function RateCalculator({
       adultAccomTotal: r.adultAccomTotal,
       childAccomTotal: r.childAccomTotal,
       singleRoomRate: r.singleRoomRate,
+      srs: r.srs,
       thirdPersonRate: r.thirdPersonRate,
       parkFeeAdultTotal: r.parkFeeAdultTotal,
       parkFeeChildTotal: r.parkFeeChildTotal,
@@ -1231,12 +1244,13 @@ export default function RateCalculator({
     })));
     const extrasJson = JSON.stringify(extraItems.filter(e => e.cost > 0));
     // New spreadsheet methodology:
-    // Base PPS = Accommodation PPS + Park Fees + (Group Transport / Pax) + Daily Extras + Additional Extras + SRS
+    // Base PPS = Accommodation PPS + Park Fees + (Group Transport / Pax) + Daily Extras + Additional Extras
     //            + Fixed fees (file handling, eco bottle, evacuation insurance)
     //            + Transfers (arrival / departure) + Maasai Village
+    // SRS (single room supplement) is reported separately and is NOT added to the subtotal / grand total.
     // Accommodation PPS is already per-person — never multiplied/divided by passenger count.
     const transportPerPax = numPax > 0 ? transportGroupTotal / numPax : 0;
-    const subtotal = accommodationPpsTotal + parkGroupTotal + transportPerPax + dailyExtrasTotal + extrasGroupTotal + srsTotal + fixedGroupExtrasTotal;
+    const subtotal = accommodationPpsTotal + parkGroupTotal + transportPerPax + dailyExtrasTotal + extrasGroupTotal + fixedGroupExtrasTotal;
     const markupAmount = subtotal * (globalMarkup / 100);
     const grandTotal = subtotal + markupAmount;
     const adultUnits = numAdults + numChildren * 0.5;
@@ -1633,6 +1647,7 @@ export default function RateCalculator({
                     </>
                   )}
                   <th className="px-2 py-2 text-right font-semibold text-gray-600 w-28">Day Total</th>
+                  <th className="px-2 py-2 text-center font-semibold text-gray-600 w-28">SRS</th>
                   <th className="px-2 py-2 text-center font-semibold text-gray-600 w-20">Edit</th>
                 </tr>
               </thead>
@@ -1696,6 +1711,7 @@ export default function RateCalculator({
                         </>
                       )}
                       <td className="px-2 py-2 text-right"><p className="font-mono font-bold text-gray-800">{currency} {fmt2(dayTotalPerPax)}</p><p className="text-gray-400 text-xs">per person sharing</p></td>
+                      <td className="px-2 py-2 text-center">{row.srs > 0 ? `${currency} ${fmt2(row.srs)}` : '—'}</td>
                       <td className="px-2 py-2 text-center"><button onClick={(e) => { e.stopPropagation(); openDayEditor(i); }} className="text-xs text-orange-600 hover:underline px-2">✎</button></td>
                     </tr>
                   );
@@ -1775,6 +1791,18 @@ export default function RateCalculator({
                   {numAdults + numChildren === 0 && (
                     <p className="text-xs text-gray-400 mb-2">Enter Adults/Children above first.</p>
                   )}
+                  {/* SRS (Single Room Supplement) — always visible in Step 4, no hotel/destination/rate-type selection needed */}
+                  <div className="mt-2 grid grid-cols-2 md:grid-cols-4 gap-3">
+                    <div>
+                      <label className="label text-xs block mb-1">SRS (Single Room Supplement)</label>
+                      <input
+                        type="number" min={0} step="0.01"
+                        value={modalSrs}
+                        onChange={e => setModalSrs(Number(e.target.value))}
+                        className="input w-full font-mono text-sm" placeholder="0"
+                      />
+                    </div>
+                  </div>
                   {numAdults + numChildren > 0 && (
                     <>
                       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -1810,7 +1838,14 @@ export default function RateCalculator({
                                   <button
                                     key={rt.value}
                                     type="button"
-                                    onClick={() => setModalRateType(rt.value)}
+                                    onClick={() => {
+                                      setModalRateType(rt.value);
+                                      if (rt.value === 'mixed') {
+                                        setModalSingleRoomRate(0);
+                                        setModalAdultAccomTotal(0);
+                                        setModalThirdPersonRate(0);
+                                      }
+                                    }}
                                     className={`px-2 py-1 text-xs border rounded ${
                                       modalRateType === rt.value
                                         ? 'bg-orange-100 text-orange-700 border-orange-500 font-medium'
@@ -1845,7 +1880,7 @@ export default function RateCalculator({
                               </div>
                             )}
                             {modalRateType === 'mixed' && (
-                              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                              <div className="flex flex-col gap-2">
                                 <div>
                                   <label className="label text-xs block mb-1">Single Room Rate</label>
                                   <input
