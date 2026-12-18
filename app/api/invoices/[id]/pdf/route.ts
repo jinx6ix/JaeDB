@@ -322,6 +322,14 @@ function InvoicePDF({ invoice }: { invoice: any }) {
       React.createElement(Text, { style: { ...S.totLabel, fontFamily: 'Helvetica-Bold' } }, 'Total Amount'),
       React.createElement(Text, { style: { ...S.totValue, fontSize: 11 } }, `${currency} ${fmt2(invoice.totalAmount)}`),
     ),
+    depositReceived > 0 && React.createElement(View, { key: 'lit4', style: S.totRow },
+      React.createElement(Text, { style: S.totLabel }, 'Deposit Received'),
+      React.createElement(Text, { style: S.totValue }, `${currency} ${fmt2(depositReceived)}`),
+    ),
+    balanceDue > 0 && React.createElement(View, { key: 'lit5', style: S.totRow },
+      React.createElement(Text, { style: { ...S.totLabel, fontFamily: 'Helvetica-Bold' } }, 'Balance Due'),
+      React.createElement(Text, { style: { ...S.totValue, fontSize: 11 } }, `${currency} ${fmt2(Math.max(0, balanceDue))}`),
+    ),
   ];
 
   // Cost sheet header row
